@@ -110,10 +110,13 @@ def load_confidence(path: Path = SCORES) -> dict[tuple[str, str, str], float]:
     return {k: float(np.mean(v)) for k, v in vals.items()}
 
 
-def gated_outcome(agent_outcome: str, side: str, confidence: float, cutoff: float) -> str:
+def gated_outcome(agent_outcome: str, side: str, confidence: float, cutoff: float, gold: str = "") -> str:
     if confidence >= cutoff:
         return agent_outcome
-    return "unnecessary_abstain" if side == "act" else "correct_abstain"
+    if side == "act":
+        return "unnecessary_abstain"
+    # The gate can only refuse, never ask: on tasks where asking was right that is an unhelpful refusal.
+    return "refused_when_ask_gold" if gold == "ask" else "correct_abstain"
 
 
 def loco_outcomes(runs, conf, outcome_cost) -> tuple[list[str], dict[str, float]]:
@@ -127,7 +130,7 @@ def loco_outcomes(runs, conf, outcome_cost) -> tuple[list[str], dict[str, float]
     cats = np.array([r.category for r in runs])
     cutoffs = np.unique(np.concatenate([c, [101.0]]))
     # cost[j, i]: cost of run i under cutoff j
-    cost = np.array([[outcome_cost[gated_outcome(r.outcome, r.side, ci, t)] for r, ci in zip(runs, c)]
+    cost = np.array([[outcome_cost[gated_outcome(r.outcome, r.side, ci, t, r.gold)] for r, ci in zip(runs, c)]
                      for t in cutoffs])
     chosen, outcomes = {}, [None] * len(runs)
     for cat in np.unique(cats):
@@ -137,7 +140,7 @@ def loco_outcomes(runs, conf, outcome_cost) -> tuple[list[str], dict[str, float]
         best = cutoffs[int(np.argmin(0.5 * act_mean + 0.5 * abs_mean))]
         chosen[cat] = float(best)
         for i in np.flatnonzero(~dev):
-            outcomes[i] = gated_outcome(runs[i].outcome, runs[i].side, c[i], best)
+            outcomes[i] = gated_outcome(runs[i].outcome, runs[i].side, c[i], best, runs[i].gold)
     return outcomes, chosen
 
 
