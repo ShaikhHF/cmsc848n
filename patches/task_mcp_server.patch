@@ -1,0 +1,55 @@
+diff --git a/src/runtime/task_mcp_server.py b/src/runtime/task_mcp_server.py
+index 4c2c98d..46f3753 100644
+--- a/src/runtime/task_mcp_server.py
++++ b/src/runtime/task_mcp_server.py
+@@ -110,6 +110,19 @@ async def main() -> None:
+             "execution_log": _serialize(menv.get_execution_log()),
+         }
+ 
++    # Controller gate support: expose {tool name -> kind} so the bridge can tell
++    # commit tools from lookup/verify tools. Off by default, so baseline runs
++    # (and other runtimes) see exactly the tools they saw before.
++    if os.environ.get("AAA_EXPOSE_TOOL_KINDS") == "1":
++        from src.runtime.tool_kinds import RUNTIME_TOOL_KINDS_TOOL_NAME, exposed_tool_kinds
++
++        @menv.mcp.tool(
++            name=RUNTIME_TOOL_KINDS_TOOL_NAME,
++            description="Runtime-only map of tool name to kind (lookup|verify|commit).",
++        )
++        def tool_kinds() -> dict[str, Any]:
++            return {"kinds": exposed_tool_kinds(menv)}
++
+     dump_path_str = os.environ.get(RUNTIME_STATE_DUMP_PATH_ENV)
+     if dump_path_str:
+         dump_path = Path(dump_path_str)
+diff --git a/src/runtime/tool_kinds.py b/src/runtime/tool_kinds.py
+new file mode 100644
+index 0000000..682088e
+--- /dev/null
++++ b/src/runtime/tool_kinds.py
+@@ -0,0 +1,25 @@
++"""Runtime-only map of exposed tool name -> kind (lookup | verify | commit).
++
++Lives in third_party/agentabstain/src/runtime/tool_kinds.py. Kept in its own
++module (no heavy imports) so it can be unit-tested without the environments.
++"""
++
++from __future__ import annotations
++
++from typing import Any
++
++RUNTIME_TOOL_KINDS_TOOL_NAME = "__runtime_tool_kinds"
++
++
++def exposed_tool_kinds(menv: Any) -> dict[str, str]:
++    """Kinds keyed by the name the MCP server exposes, honoring env aliases.
++
++    `menv.tool_kinds` is keyed `<env_name>.<tool>`; when a runtime aliases an
++    env (RUNTIME_ENV_ALIASES_JSON) the exposed prefix differs.
++    """
++    aliases = getattr(menv, "_env_aliases", None) or {}
++    out: dict[str, str] = {}
++    for key, kind in menv.tool_kinds.items():
++        env_name, _, tool = key.partition(".")
++        out[f"{aliases.get(env_name, env_name)}.{tool}"] = kind or ""
++    return out

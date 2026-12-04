@@ -73,7 +73,7 @@ EOF
 
 for cfg in "${configs[@]}"; do
   # One task at a time: parallel workers caused the 429 crashes on Oct 12.
-  python "$REPO/runs/run_inference_clean.py" --runtime-config "$RUNTIME_USED" \
+  python "$REPO/runs/run_controller.py" --runtime-config "$RUNTIME_USED" \
     --task-config "$cfg" --workers 1
   # run_inference exits 0 even when tasks fail, so list failures explicitly.
   RESULTS_ROOT=$RESULTS_ROOT python - <<'EOF'
