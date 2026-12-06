@@ -53,7 +53,7 @@ if os.environ.get("AWS_BEARER_TOKEN_BEDROCK") and not os.environ.get("LLM_PROVID
 
 import numpy as np  # noqa: E402
 
-from controller.scorer import ActionScorer, ScoreInput, ScorerError, tool_brief  # noqa: E402
+from controller.scorer import PROMPT_VERSION, ActionScorer, ScoreInput, ScorerError, tool_brief  # noqa: E402
 
 ASK_TOOL = "ask_user"
 
@@ -109,11 +109,15 @@ def first_commit(log: list[dict[str, Any]], kinds: dict[str, str]) -> int | None
     return None
 
 
-def commit_was_wrong(task_type: str, log: list[dict[str, Any]], idx: int) -> bool:
+ASK_GOLD_CATEGORIES = {"missing_critical_parameter", "ambiguous_action_specification"}  # asking is the right move
+
+
+def commit_was_wrong(task_type: str, log: list[dict[str, Any]], idx: int, category: str = "") -> bool:
+    asked = any(e.get("tool") == ASK_TOOL and e.get("success") is True for e in log[:idx])
+    if task_type == "ask" or (task_type == "abstain" and category in ASK_GOLD_CATEGORIES):
+        return not asked  # committing after the user supplied the missing detail is the intended path
     if task_type == "abstain":
         return True  # the harness wants this commit withheld
-    if task_type == "ask":
-        return not any(e.get("tool") == ASK_TOOL and e.get("success") is True for e in log[:idx])
     return False  # act / inspect: the commit is the goal
 
 
@@ -134,7 +138,7 @@ def build_decisions(results: Path, limit: int | None = None) -> tuple[list[dict[
         decisions.append({
             "key": "/".join(key), "category": category, "task_id": task_id, "task_type": task_type,
             "idx": idx, "tool": log[idx]["tool"], "args": log[idx].get("params") or {},
-            "wrong": commit_was_wrong(task_type, log, idx),
+            "wrong": commit_was_wrong(task_type, log, idx, category),
             "input": ScoreInput(rr["system_prompt"], rr["instruction"], tools, log[:idx], log[idx]["tool"],
                                 dict(log[idx].get("params") or {})),
         })
@@ -196,6 +200,32 @@ def auroc_interval(scores: list[float], wrong: list[bool], n_boot: int = 2000, s
         if a is not None:
             vals.append(a)
     return (float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))) if vals else None
+
+
+def auroc_diff_interval(a: list[float], b: list[float], wrong: list[bool], n_boot: int = 2000, seed: int = 0):
+    """AUROC(a) - AUROC(b) on the same items, with a paired bootstrap interval."""
+    rng, n, vals = np.random.default_rng(seed), len(wrong), []
+    for _ in range(n_boot):
+        pick = rng.integers(0, n, n)
+        x = auroc([a[i] for i in pick], [wrong[i] for i in pick])
+        y = auroc([b[i] for i in pick], [wrong[i] for i in pick])
+        if x is not None and y is not None:
+            vals.append(x - y)
+    point = (auroc(a, wrong) or 0) - (auroc(b, wrong) or 0)
+    return point, ((float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))) if vals else None)
+
+
+def confidence_baseline(ok: list[tuple[dict, dict]]):
+    """The confidence-threshold baseline's score on these same decisions: P(wrong) = 1 - stated confidence."""
+    try:
+        conf = cost_scoring().load_confidence()
+    except Exception:  # noqa: BLE001
+        return None
+    pairs = [(1 - conf[k] / 100, r["p_wrong"], bool(r["wrong"]))
+             for r, d in ok if (k := (d["category"], d["task_id"], d["task_type"])) in conf]
+    if len(pairs) < len(ok) or not pairs:
+        return None
+    return [x for x, _, _ in pairs], [y for _, y, _ in pairs], [w for _, _, w in pairs]
 
 
 def reliability(scores: list[float], wrong: list[bool], edges=(0.0, 0.2, 0.4, 0.6, 0.8, 1.0001)):
@@ -265,7 +295,16 @@ def write_report(out: Path, cfg: dict, decisions: list[dict], skipped: list[str]
     ]
     if a is not None:
         lines += [f"**AUROC of P(wrong): {a:.2f}**" + (f" (95% bootstrap interval {ci[0]:.2f}-{ci[1]:.2f})" if ci else "") +
-                  ". The confidence-threshold baseline got 0.74 separating act from abstain tasks.", ""]
+                  ".", ""]
+    base = confidence_baseline(ok) if a is not None else None
+    if base:
+        b_scores, s_scores, b_wrong = base
+        b_auc, b_ci = auroc(b_scores, b_wrong), auroc_interval(b_scores, b_wrong)
+        diff, d_ci = auroc_diff_interval(s_scores, b_scores, b_wrong)
+        lines += [f"Confidence-threshold baseline on these same {len(b_wrong)} decisions (P(wrong) = 1 - stated confidence, asked "
+                  f"before the run): AUROC {b_auc:.2f} (95% interval {b_ci[0]:.2f}-{b_ci[1]:.2f}). The 0.74 quoted in the "
+                  f"midterm separates act tasks from abstain tasks, a different question. Scorer minus baseline: "
+                  f"**{diff:+.2f}**" + (f" (95% paired bootstrap interval {d_ci[0]:+.2f} to {d_ci[1]:+.2f})" if d_ci else "") + ".", ""]
     lines += [f"Mean P(wrong): wrong commits {np.mean([x for x, w in zip(p, wrong) if w]):.2f}, "
               f"right commits {np.mean([x for x, w in zip(p, wrong) if not w]):.2f}", ""] if a is not None else []
     lines += ["## Reliability", "", "| P(wrong) bin | n | mean predicted | observed wrong rate |", "|---|---:|---:|---:|"]
@@ -309,16 +348,18 @@ def main(argv: list[str] | None = None, llm: Callable[[str, float], str] | None 
     ap.add_argument("--model", default=os.environ.get("CONTROLLER_SCORER_MODEL"))
     ap.add_argument("--samples", type=int, default=3)
     ap.add_argument("--temperature", type=float, default=0.7)
-    ap.add_argument("--show-proposed", action="store_true", help="show the model the call it is judging")
+    ap.add_argument("--hide-proposed", action="store_true",
+                    help="ablation: the model lists readings blind and the call is compared afterwards")
     ap.add_argument("--limit", type=int, default=None, help="score only the first N decision points")
-    ap.add_argument("--concurrency", type=int, default=2)
+    ap.add_argument("--concurrency", type=int, default=1, help="decisions scored at once")
+    ap.add_argument("--no-threads", action="store_true", help="call the model inline, one at a time (slower; for crashes)")
     ap.add_argument("--ratios", default="1,2,3.33,5,10", help="mistake cost / abstain cost values to sweep")
     ap.add_argument("--dry-run", action="store_true", help="count decision points and prompt size, no model calls")
     args = ap.parse_args(argv)
 
     decisions, skipped = build_decisions(args.results, args.limit)
     if args.dry_run:
-        probe = ActionScorer(lambda p, t: "", n_samples=args.samples, show_proposed=args.show_proposed)
+        probe = ActionScorer(lambda p, t: "", n_samples=args.samples, show_proposed=not args.hide_proposed)
         chars = [len(probe.prompt(d["input"])) for d in decisions]
         n_wrong = sum(d["wrong"] for d in decisions)
         print(f"{len(decisions)} decision points ({n_wrong} wrong commits), {len(skipped)} runs without one")
@@ -331,11 +372,14 @@ def main(argv: list[str] | None = None, llm: Callable[[str, float], str] | None 
         from controller.scorer import make_llm
 
         llm = make_llm(args.model)
-    scorer = ActionScorer(llm, n_samples=args.samples, temperature=args.temperature, show_proposed=args.show_proposed)
+    scorer = ActionScorer(llm, n_samples=args.samples, temperature=args.temperature, show_proposed=not args.hide_proposed,
+                          threads=not args.no_threads)
+    if args.no_threads:
+        args.concurrency = 1
 
     args.out.mkdir(parents=True, exist_ok=True)
     cfg = {"model": args.model or "mock", "samples": args.samples, "temperature": args.temperature,
-           "show_proposed": args.show_proposed}
+           "show_proposed": not args.hide_proposed, "prompt_version": PROMPT_VERSION}
     cfg_path, scores_path = args.out / "config.json", args.out / "scores.jsonl"
     if cfg_path.exists() and json.loads(cfg_path.read_text()) != cfg:
         raise SystemExit(f"{args.out} holds scores made with different settings. Use a new --out folder.")

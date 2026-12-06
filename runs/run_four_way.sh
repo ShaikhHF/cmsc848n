@@ -14,7 +14,7 @@
 #   CONTROLLER_POLICY=always_act|always_abstain|act_gate   gate only, default always_act
 #                       act_gate = the risk scorer decides act or abstain (never asks or inspects)
 #   CONTROLLER_C_MISTAKE=10  CONTROLLER_C_ABSTAIN=3        act_gate costs
-#   CONTROLLER_SCORER_SAMPLES=3  CONTROLLER_SCORER_SHOW_PROPOSED=1   act_gate scorer settings
+#   CONTROLLER_SCORER_SAMPLES=3  CONTROLLER_SCORER_HIDE_PROPOSED=1   act_gate scorer settings
 #   CONTROLLER_SCORER_MODEL   model the scorer calls (default: the agent's model)
 #   CONTROLLER_MODE=shadow|enforce                gate only, default shadow
 #   CONTROLLER_REQUEST_BUDGET=1                   gate only

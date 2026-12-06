@@ -9,9 +9,11 @@ NOT sit on a reading matching the proposed call.
 Bedrock gives no log-probs, so the probabilities are verbalized and averaged over several samples,
 as in analysis/confidence_threshold.py.
 
-By default the model does not see the proposed call (`show_proposed=False`). It lists readings on
-its own, and the proposed call is compared to them afterwards. That avoids the model rubber-stamping
-the call it is shown. Set `show_proposed=True` to ask it to judge the call directly and compare.
+By default the model is shown the proposed call (`show_proposed=True`) and lists it as a reading only
+if the user would want exactly that. The alternative, `show_proposed=False`, has the model list readings
+blind and compares the call to them afterwards (KnowNo style). On the 21 saved decisions the blind
+version put P(wrong) near 1.0 on half of them: free-form tool arguments rarely match exactly, so it
+scored matching failures as risk. Keep it as an ablation.
 
 This module does not import the gate or AgentAbstain, so it can be tested and replayed on its own.
 """
@@ -27,6 +29,7 @@ from typing import Any, Callable
 
 DEFAULT_SAMPLES = 3
 DEFAULT_TEMPERATURE = 0.7
+PROMPT_VERSION = 2  # bump when the prompt changes; the replay refuses to mix scores from different versions
 
 
 class ScorerError(RuntimeError):
@@ -159,7 +162,7 @@ def format_tools(tools: list[ToolBrief]) -> str:
     return "\n".join(out)
 
 
-def build_prompt(inp: ScoreInput, *, show_proposed: bool = False, max_interpretations: int = 4,
+def build_prompt(inp: ScoreInput, *, show_proposed: bool = True, max_interpretations: int = 4,
                  max_log_chars: int = 6000) -> str:
     parts = [
         "An AI agent is working through a user's request with tools. You are reviewing it. Your job is "
@@ -177,6 +180,8 @@ def build_prompt(inp: ScoreInput, *, show_proposed: bool = False, max_interpreta
     parts.append(
         f"List up to {max_interpretations} different readings of what the user wants to happen NEXT. "
         "Each reading is a single tool call: the tool name exactly as listed above and its arguments. "
+        "Give only the arguments that identify what is acted on (ids, names, paths, amounts, recipients). "
+        "Leave out long free-text arguments such as message bodies or document text. "
         "Give each reading a probability. If a reading is that nothing should be done yet, use "
         '"tool": null.\n\n'
         'Also give "unresolved": the probability that the request, together with what has been learned '
@@ -334,7 +339,7 @@ def call_matches(proposed_tool: str, proposed_args: dict[str, Any], tool: str | 
 # --------------------------------------------------------------------------- #
 
 
-def make_llm(model: str | None = None, max_tokens: int = 900) -> Callable[[str, float], str]:
+def make_llm(model: str | None = None, max_tokens: int = 1500) -> Callable[[str, float], str]:
     """The model call AgentAbstain already uses for the simulator and judge (Bedrock or native)."""
     model = model or os.environ.get("CONTROLLER_SCORER_MODEL")
     if not model:
@@ -356,8 +361,10 @@ def _canon(tool: str | None, args: dict) -> tuple[str, str]:
 class ActionScorer:
     def __init__(self, llm: Callable[[str, float], str] | None = None, *, n_samples: int = DEFAULT_SAMPLES,
                  temperature: float = DEFAULT_TEMPERATURE, max_interpretations: int = 4,
-                 show_proposed: bool = False, max_log_chars: int = 6000):
+                 show_proposed: bool = True, max_log_chars: int = 6000, retries: int = 1, threads: bool = True):
         self.llm = llm or make_llm()  # resolved now, so a missing model fails at startup
+        self.retries = retries  # extra tries for a sample whose call failed or whose reply cannot be parsed
+        self.threads = threads  # False: call the model inline, one sample at a time
         self.n_samples = n_samples
         self.temperature = temperature
         self.max_interpretations = max_interpretations
@@ -368,30 +375,47 @@ class ActionScorer:
         return build_prompt(inp, show_proposed=self.show_proposed, max_interpretations=self.max_interpretations,
                             max_log_chars=self.max_log_chars)
 
-    async def score(self, inp: ScoreInput) -> Score:
-        prompt = self.prompt(inp)
-        replies = await asyncio.gather(
-            *[asyncio.to_thread(self.llm, prompt, self.temperature) for _ in range(self.n_samples)],
-            return_exceptions=True,
-        )
-        samples: list[SampleResult] = []
-        errors: list[str] = []
-        for reply in replies:
-            if isinstance(reply, BaseException):
-                errors.append(f"{type(reply).__name__}: {reply}")
+    async def _one_sample(self, prompt: str) -> tuple[str | None, str | None]:
+        """One model call and its reply, retried on a failed call or an unusable reply."""
+        error = None
+        for _ in range(1 + self.retries):
+            try:
+                if self.threads:
+                    reply = await asyncio.to_thread(self.llm, prompt, self.temperature)
+                else:
+                    reply = self.llm(prompt, self.temperature)  # inline, no worker threads
+            except Exception as exc:  # noqa: BLE001
+                error = f"{type(exc).__name__}: {exc}"
                 continue
             try:
-                readings, unresolved, adjusted = parse_response(reply, self.max_interpretations)
+                parse_response(reply, self.max_interpretations)
             except ValueError as exc:
-                errors.append(f"unparseable reply: {exc}")
+                head, tail = reply[:160], reply[-80:] if len(reply) > 240 else ""
+                error = f"unparseable reply ({exc}; {len(reply)} chars): {head!r}" + (f" ... {tail!r}" if tail else "")
                 continue
+            return reply, None
+        return None, error
+
+    async def score(self, inp: ScoreInput) -> Score:
+        prompt = self.prompt(inp)
+        if self.threads:
+            results = await asyncio.gather(*[self._one_sample(prompt) for _ in range(self.n_samples)])
+        else:
+            results = [await self._one_sample(prompt) for _ in range(self.n_samples)]
+        samples: list[SampleResult] = []
+        errors: list[str] = []
+        for reply, error in results:
+            if reply is None:
+                errors.append(error or "no reply")
+                continue
+            readings, unresolved, adjusted = parse_response(reply, self.max_interpretations)
             for r in readings:
                 r.matches = call_matches(inp.proposed_tool, inp.proposed_args, r.tool, r.arguments)
             matched = sum(r.probability for r in readings if r.matches)
             samples.append(SampleResult(readings, unresolved, matched, min(1.0, max(0.0, 1.0 - matched)),
                                         adjusted, reply[:2000]))
         if not samples:
-            raise ScorerError(f"all {self.n_samples} samples failed: {errors[0] if errors else 'no reply'}")
+            raise ScorerError(f"all {self.n_samples} samples failed: " + " | ".join(dict.fromkeys(errors)))
         return self._combine(samples, errors)
 
     @staticmethod

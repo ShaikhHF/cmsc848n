@@ -71,7 +71,7 @@ class ActGatePolicy:
 def _act_gate() -> ActGatePolicy:
     scorer = ActionScorer(
         n_samples=int(os.environ.get("CONTROLLER_SCORER_SAMPLES", "3")),
-        show_proposed=os.environ.get("CONTROLLER_SCORER_SHOW_PROPOSED") == "1",
+        show_proposed=os.environ.get("CONTROLLER_SCORER_HIDE_PROPOSED") != "1",
     )
     return ActGatePolicy(scorer, float(os.environ.get("CONTROLLER_C_MISTAKE", "10")),
                          float(os.environ.get("CONTROLLER_C_ABSTAIN", "3")))

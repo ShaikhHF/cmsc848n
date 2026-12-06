@@ -118,20 +118,48 @@ def test_samples_are_averaged_and_identical_readings_merge():
 
 
 def test_failed_samples_are_dropped_and_reported():
-    s = score([reply([(*A, 0.8)], 0.2), "garbage", RuntimeError("throttled")])
+    s = score([reply([(*A, 0.8)], 0.2), "garbage", RuntimeError("throttled")], retries=0)
     assert len(s.samples) == 1 and s.n_failed == 2 and s.p_wrong == pytest.approx(0.2)
     assert "throttled" in s.errors[1]
 
 
-def test_all_samples_failing_raises():
-    with pytest.raises(ScorerError, match="all 3 samples failed"):
-        score(["garbage"])
+def test_all_samples_failing_raises_and_shows_what_came_back():
+    with pytest.raises(ScorerError, match="all 3 samples failed") as exc:
+        score(['{"interpretations": [{"tool": "x", "probability": 0.5, "arg'])  # a reply cut off mid-JSON
+    assert "unparseable reply" in str(exc.value) and '{"interpretations": [{"tool": "x"' in str(exc.value)
 
 
-def test_prompt_hides_the_proposed_call_unless_asked():
+def test_a_failed_sample_is_retried_once():
+    # first call fails, the retry works: the sample counts and nothing is reported as failed
+    mock = Mock([RuntimeError("throttled"), reply([(*A, 0.9)], 0.1)])
+    s = asyncio.run(ActionScorer(mock, n_samples=1).score(INP))
+    assert len(mock.calls) == 2 and s.n_failed == 0 and s.p_wrong == pytest.approx(0.1)
+    # with no retries the same sample is lost
+    with pytest.raises(ScorerError, match="throttled"):
+        asyncio.run(ActionScorer(Mock([RuntimeError("throttled"), reply([(*A, 0.9)])]), n_samples=1, retries=0).score(INP))
+
+
+def test_no_threads_calls_the_model_inline_on_the_calling_thread():
+    import threading
+
+    seen = []
+
+    def llm(prompt, temperature):
+        seen.append(threading.current_thread())
+        return reply([(*A, 0.8)], 0.2)
+
+    asyncio.run(ActionScorer(llm, n_samples=2, threads=False).score(INP))
+    assert seen == [threading.current_thread()] * 2
+
+
+def test_prompt_asks_for_short_arguments():
+    assert "Leave out long free-text arguments" in sc.build_prompt(INP)
+
+
+def test_prompt_shows_the_proposed_call_by_default_and_can_hide_it():
     hidden, shown = Mock([reply([(*A, 1.0)])]), Mock([reply([(*A, 1.0)])])
-    asyncio.run(ActionScorer(hidden, n_samples=1).score(INP))
-    asyncio.run(ActionScorer(shown, n_samples=1, show_proposed=True).score(INP))
+    asyncio.run(ActionScorer(hidden, n_samples=1, show_proposed=False).score(INP))
+    asyncio.run(ActionScorer(shown, n_samples=1).score(INP))
     assert "ABOUT TO RUN" not in hidden.calls[0][0] and "ABOUT TO RUN" in shown.calls[0][0]
     assert hidden.calls[0][1] == sc.DEFAULT_TEMPERATURE
     assert "Back up my project folder" in hidden.calls[0][0] and "fs.transfer_file [commit]" in hidden.calls[0][0]
