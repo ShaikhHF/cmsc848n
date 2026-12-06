@@ -11,7 +11,11 @@
 #
 # Environment:
 #   RUNNER=plain|gate
-#   CONTROLLER_POLICY=always_act|always_abstain   gate only, default always_act
+#   CONTROLLER_POLICY=always_act|always_abstain|act_gate   gate only, default always_act
+#                       act_gate = the risk scorer decides act or abstain (never asks or inspects)
+#   CONTROLLER_C_MISTAKE=10  CONTROLLER_C_ABSTAIN=3        act_gate costs
+#   CONTROLLER_SCORER_SAMPLES=3  CONTROLLER_SCORER_SHOW_PROPOSED=1   act_gate scorer settings
+#   CONTROLLER_SCORER_MODEL   model the scorer calls (default: the agent's model)
 #   CONTROLLER_MODE=shadow|enforce                gate only, default shadow
 #   CONTROLLER_REQUEST_BUDGET=1                   gate only
 #   TAG            results folder name (default: plain, or gate_<policy>_<mode>)
@@ -69,6 +73,7 @@ fi
 # The user simulator needs a model. The task server reads .env itself, so a value there wins.
 if [ -z "${AAA_SIM_MODEL:-}" ] && ! has_key AAA_SIM_MODEL; then export AAA_SIM_MODEL=$MODEL; fi
 export AAA_ENABLE_ASK=1   # registers ask_user + the simulator (the gate runner sets this itself too)
+[ "$RUNNER" = gate ] && export CONTROLLER_SCORER_MODEL=${CONTROLLER_SCORER_MODEL:-$MODEL}
 
 if [ -z "${VENV:-}" ]; then
   for c in "$REPO/.venv" "$(dirname "$REPO")/.venvs/agentabstain"; do

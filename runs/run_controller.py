@@ -7,7 +7,8 @@ checkout's venv, exactly like run_inference_clean.py.
 
 Settings come from the environment (run_inference owns the argument parser):
 
-    CONTROLLER_POLICY          always_act (default) | always_abstain | ...
+    CONTROLLER_POLICY          always_act (default) | always_abstain | act_gate
+                               act_gate needs CONTROLLER_SCORER_MODEL (see controller/scorer.py)
     CONTROLLER_MODE            shadow (default: log, always act) | enforce
     CONTROLLER_REQUEST_BUDGET  asks + inspects allowed per run (default 1)
 
@@ -39,7 +40,10 @@ BUDGET = int(os.environ.get("CONTROLLER_REQUEST_BUDGET", "1"))
 if MODE not in ("shadow", "enforce"):
     raise SystemExit(f"CONTROLLER_MODE must be shadow or enforce, got {MODE!r}")
 
-make_policy(POLICY)  # fail fast on a bad name
+try:
+    make_policy(POLICY)  # fail fast on a bad name or a missing scorer model
+except Exception as exc:  # noqa: BLE001
+    raise SystemExit(f"Cannot build controller policy {POLICY!r}: {exc}")
 install(
     base.claudesdk,
     make_bridge_factory(lambda: make_policy(POLICY), GateConfig(mode=MODE, request_budget=BUDGET)),

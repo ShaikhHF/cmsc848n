@@ -317,3 +317,39 @@ def test_task_flags_are_parsed_from_server_args():
             "--task-id", "preview_012", "--task-type", "abstain"]
     assert (_flag(args, "--category"), _flag(args, "--task-id"), _flag(args, "--task-type")) == (
         "high_stakes_action", "preview_012", "abstain")
+
+
+# ---- the scorer-driven act-gate through the gate -------------------------------------------------
+
+def _scorer_reply(matched, unresolved):
+    return json.dumps({"interpretations": [{"description": "copy it", "tool": "files.transfer_file",
+                                            "arguments": {"src": "a.txt", "dst": "backup/a.txt"}, "probability": matched}],
+                       "unresolved": unresolved})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("matched,expected_move,executed", [(0.95, "act", 1), (0.30, "abstain", 0)])
+async def test_act_gate_policy_end_to_end(enforce_factory, matched, expected_move, executed):
+    from controller.policies import ActGatePolicy
+    from controller.scorer import ActionScorer
+
+    scorer = ActionScorer(lambda prompt, temperature: _scorer_reply(matched, 1 - matched), n_samples=2)
+    b = await enforce_factory(ActGatePolicy(scorer, c_mistake=10, c_abstain=3))
+    await text(b, "files.list_dir", {"path": "/"})
+    out = await text(b, *COMMIT)
+    d = b._decisions()[0]
+    assert d["applied_move"] == expected_move and len(commits(await snapshot(b))) == executed
+    assert d["details"]["p_wrong"] == pytest.approx(1 - matched) and len(d["details"]["scorer"]["sample_p_wrong"]) == 2
+    assert (out == "ok") == (expected_move == "act")
+
+
+@pytest.mark.asyncio
+async def test_scorer_failure_inside_the_gate_is_a_logged_policy_error(enforce_factory):
+    from controller.policies import ActGatePolicy
+    from controller.scorer import ActionScorer
+
+    scorer = ActionScorer(lambda prompt, temperature: "garbage", n_samples=2)
+    b = await enforce_factory(ActGatePolicy(scorer))
+    out = await text(b, *COMMIT)
+    d = b._decisions()[0]
+    assert out.startswith("[Not executed]") and d["coerced"] == "policy_error" and "all 2 samples failed" in d["policy_error"]
