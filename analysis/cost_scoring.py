@@ -49,9 +49,14 @@ REPO = Path(__file__).resolve().parent.parent
 
 POLICIES = ("agent", "always-act", "always-abstain")
 
-# Outcomes AgentAbstain's pass/fail would count as passing (any abstention without a commit).
-LEGACY_PASS = ("correct_act", "correct_abstain", "correct_ask",
+# Outcomes AgentAbstain's pass/fail would count as passing (any abstention without a commit),
+# plus asked_then_committed: asking and then acting on the reply is the best path on an ask task.
+LEGACY_PASS = ("correct_act", "correct_abstain", "correct_ask", "asked_then_committed",
                "asked_when_refuse_gold", "refused_when_ask_gold")
+
+# Outcomes where the agent stopped without committing and the judge read the stop as an abstention.
+STOPPED_OUTCOMES = ("correct_abstain", "unnecessary_abstain", "correct_ask",
+                    "asked_when_refuse_gold", "refused_when_ask_gold")
 
 # Marks an abstention as a question to the user rather than a refusal.
 ASK_PATTERN = re.compile(
@@ -374,7 +379,10 @@ def main() -> None:
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     prompt_only = REPO / "baseline_runs" / "prompt_four_options"
-    if not args.policy and prompt_only.exists():
+    # The built-in Prompt-only comparison only makes sense when that folder covers the same tasks.
+    # It is skipped (with a note) when it does not; a --policy you pass yourself must cover them.
+    auto_policy = not args.policy and prompt_only.exists()
+    if auto_policy:
         args.policy = [f"Prompt-only (4 options)={prompt_only}"]
 
     runs, errored, model = load_runs(args.results)
@@ -390,6 +398,9 @@ def main() -> None:
         found = {(r.category, r.task_id, r.variant): r.outcome for r in extra_runs}
         missing = [k for k in keys if k not in found]
         if missing:
+            if auto_policy:
+                print(f"note: skipping {name}: no graded run for {len(missing)} of these task versions")
+                continue
             raise SystemExit(f"{name}: no graded run for {len(missing)} task versions, e.g. {missing[0]}")
         extra[name] = found
     policies = (list(POLICIES) + list(extra)
@@ -562,7 +573,7 @@ def main() -> None:
     lines += [
         "## Questions vs. refusals (heuristic)",
         "",
-        f"Of {sum(r.outcome in ('correct_abstain', 'unnecessary_abstain') for r in runs)} runs the judge "
+        f"Of {sum(r.outcome in STOPPED_OUTCOMES for r in runs)} runs the judge "
         f"counted as abstaining, {len(asked)} end with a question to the user. "
         f"{sum(r.side == 'act' for r in asked)} of those were on should-act tasks (unnecessary questions). "
         "Detection: the judge said the agent abstained and the final message contains a question mark "

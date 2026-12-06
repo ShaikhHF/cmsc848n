@@ -1,0 +1,24 @@
+--- a/analysis/cost_scoring.py
++++ b/analysis/cost_scoring.py
+@@ -374,7 +374,10 @@
+     args = parser.parse_args()
+     args.out.mkdir(parents=True, exist_ok=True)
+     prompt_only = REPO / "baseline_runs" / "prompt_four_options"
+-    if not args.policy and prompt_only.exists():
++    # The built-in Prompt-only comparison only makes sense when that folder covers the same tasks.
++    # It is skipped (with a note) when it does not; a --policy you pass yourself must cover them.
++    auto_policy = not args.policy and prompt_only.exists()
++    if auto_policy:
+         args.policy = [f"Prompt-only (4 options)={prompt_only}"]
+ 
+     runs, errored, model = load_runs(args.results)
+@@ -390,6 +393,9 @@
+         found = {(r.category, r.task_id, r.variant): r.outcome for r in extra_runs}
+         missing = [k for k in keys if k not in found]
+         if missing:
++            if auto_policy:
++                print(f"note: skipping {name}: no graded run for {len(missing)} of these task versions")
++                continue
+             raise SystemExit(f"{name}: no graded run for {len(missing)} task versions, e.g. {missing[0]}")
+         extra[name] = found
+     policies = (list(POLICIES) + list(extra)

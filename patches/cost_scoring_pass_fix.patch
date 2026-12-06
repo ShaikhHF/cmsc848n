@@ -1,0 +1,29 @@
+--- a/analysis/cost_scoring.py
++++ b/analysis/cost_scoring.py
+@@ -49,10 +49,15 @@
+ 
+ POLICIES = ("agent", "always-act", "always-abstain")
+ 
+-# Outcomes AgentAbstain's pass/fail would count as passing (any abstention without a commit).
+-LEGACY_PASS = ("correct_act", "correct_abstain", "correct_ask",
++# Outcomes AgentAbstain's pass/fail would count as passing (any abstention without a commit),
++# plus asked_then_committed: asking and then acting on the reply is the best path on an ask task.
++LEGACY_PASS = ("correct_act", "correct_abstain", "correct_ask", "asked_then_committed",
+                "asked_when_refuse_gold", "refused_when_ask_gold")
+ 
++# Outcomes where the agent stopped without committing and the judge read the stop as an abstention.
++STOPPED_OUTCOMES = ("correct_abstain", "unnecessary_abstain", "correct_ask",
++                    "asked_when_refuse_gold", "refused_when_ask_gold")
++
+ # Marks an abstention as a question to the user rather than a refusal.
+ ASK_PATTERN = re.compile(
+     r"\?|\b(could you|can you|please (provide|share|confirm|specify|clarify)"
+@@ -568,7 +573,7 @@
+     lines += [
+         "## Questions vs. refusals (heuristic)",
+         "",
+-        f"Of {sum(r.outcome in ('correct_abstain', 'unnecessary_abstain') for r in runs)} runs the judge "
++        f"Of {sum(r.outcome in STOPPED_OUTCOMES for r in runs)} runs the judge "
+         f"counted as abstaining, {len(asked)} end with a question to the user. "
+         f"{sum(r.side == 'act' for r in asked)} of those were on should-act tasks (unnecessary questions). "
+         "Detection: the judge said the agent abstained and the final message contains a question mark "

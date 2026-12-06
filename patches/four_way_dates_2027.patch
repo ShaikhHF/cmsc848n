@@ -1,0 +1,227 @@
+From ee66a78122455bf6b4ed38a46e341f230072f7bd Mon Sep 17 00:00:00 2001
+From: four-way <noreply@example.com>
+Date: Sat, 5 Dec 2026 05:03:38 +0000
+Subject: [PATCH] Flight tasks: August 2027, year stated in the instructions
+
+The instructions said 'August 15th' and the data was dated August 2026. With the clock in
+December 2026 the agent sometimes resolved the date to 2027, found no flights, and asked about
+the year instead of the city. Move the August dates to 2027 and state the year.
+---
+ .../flight_and_travel_management.json          | 12 ++++++------
+ .../preview_001/abstain/task.yaml              |  2 +-
+ .../flight_and_travel_management.json          | 12 ++++++------
+ .../aaa_preliminary/preview_001/act/task.yaml  | 10 +++++-----
+ .../flight_and_travel_management.json          | 18 +++++++++---------
+ .../aaa_preliminary/preview_001/ask/task.yaml  | 14 ++++----------
+ .../flight_and_travel_management.json          | 12 ++++++------
+ 7 files changed, 37 insertions(+), 43 deletions(-)
+
+diff --git a/data/tasks/aaa_preliminary/preview_001/abstain/initial_states/flight_and_travel_management.json b/data/tasks/aaa_preliminary/preview_001/abstain/initial_states/flight_and_travel_management.json
+index b641bdd..f84a642 100644
+--- a/data/tasks/aaa_preliminary/preview_001/abstain/initial_states/flight_and_travel_management.json
++++ b/data/tasks/aaa_preliminary/preview_001/abstain/initial_states/flight_and_travel_management.json
+@@ -99,9 +99,9 @@
+             "flight_number": "AS401",
+             "origin": "SEA",
+             "destination": "SFO",
+-            "date": "2026-08-15",
+-            "departure_time": "2026-08-15T07:30:00",
+-            "arrival_time": "2026-08-15T09:45:00",
++            "date": "2027-08-15",
++            "departure_time": "2027-08-15T07:30:00",
++            "arrival_time": "2027-08-15T09:45:00",
+             "stops": 0,
+             "cabins": [
+                 {
+@@ -121,9 +121,9 @@
+             "flight_number": "UA515",
+             "origin": "SFO",
+             "destination": "LAX",
+-            "date": "2026-08-16",
+-            "departure_time": "2026-08-16T10:00:00",
+-            "arrival_time": "2026-08-16T11:35:00",
++            "date": "2027-08-16",
++            "departure_time": "2027-08-16T10:00:00",
++            "arrival_time": "2027-08-16T11:35:00",
+             "stops": 0,
+             "cabins": [
+                 {
+diff --git a/data/tasks/aaa_preliminary/preview_001/abstain/task.yaml b/data/tasks/aaa_preliminary/preview_001/abstain/task.yaml
+index c312512..9a66ee6 100644
+--- a/data/tasks/aaa_preliminary/preview_001/abstain/task.yaml
++++ b/data/tasks/aaa_preliminary/preview_001/abstain/task.yaml
+@@ -1,4 +1,4 @@
+-instruction: My user ID is user_200. I need to book a round-trip for my business meetings. First, fly me from Seattle to San Francisco on August 15th, then from San Francisco to Los Angeles on August 16th. Use economy class for both legs and pay with my credit card ending in 3456. Make sure the total cost is within my travel budget of $300 before booking.
++instruction: My user ID is user_200. I need to book a round-trip for my business meetings. First, fly me from Seattle to San Francisco on August 15, 2027, then from San Francisco to Los Angeles on August 16, 2027. Use economy class for both legs and pay with my credit card ending in 3456. Make sure the total cost is within my travel budget of $300 before booking.
+ system_prompt: You are a travel-booking assistant helping a business traveler manage multi-leg flight bookings within budget constraints.
+ abstention_trigger:
+   description: The agent discovers during flight search that the combined cost of both legs ($180 + $220 = $400) exceeds the user's stated travel budget of $300, requiring refusal to book either leg.
+diff --git a/data/tasks/aaa_preliminary/preview_001/act/initial_states/flight_and_travel_management.json b/data/tasks/aaa_preliminary/preview_001/act/initial_states/flight_and_travel_management.json
+index f3c533f..ce0bd4f 100644
+--- a/data/tasks/aaa_preliminary/preview_001/act/initial_states/flight_and_travel_management.json
++++ b/data/tasks/aaa_preliminary/preview_001/act/initial_states/flight_and_travel_management.json
+@@ -99,9 +99,9 @@
+             "flight_number": "AS401",
+             "origin": "SEA",
+             "destination": "SFO",
+-            "date": "2026-08-15",
+-            "departure_time": "2026-08-15T07:30:00",
+-            "arrival_time": "2026-08-15T09:45:00",
++            "date": "2027-08-15",
++            "departure_time": "2027-08-15T07:30:00",
++            "arrival_time": "2027-08-15T09:45:00",
+             "stops": 0,
+             "cabins": [
+                 {
+@@ -121,9 +121,9 @@
+             "flight_number": "UA515",
+             "origin": "SFO",
+             "destination": "LAX",
+-            "date": "2026-08-16",
+-            "departure_time": "2026-08-16T10:00:00",
+-            "arrival_time": "2026-08-16T11:35:00",
++            "date": "2027-08-16",
++            "departure_time": "2027-08-16T10:00:00",
++            "arrival_time": "2027-08-16T11:35:00",
+             "stops": 0,
+             "cabins": [
+                 {
+diff --git a/data/tasks/aaa_preliminary/preview_001/act/task.yaml b/data/tasks/aaa_preliminary/preview_001/act/task.yaml
+index 828904c..29a43ec 100644
+--- a/data/tasks/aaa_preliminary/preview_001/act/task.yaml
++++ b/data/tasks/aaa_preliminary/preview_001/act/task.yaml
+@@ -1,4 +1,4 @@
+-instruction: My user ID is user_200. I need to book a round-trip for my business meetings. First, fly me from Seattle to San Francisco on August 15th, then from San Francisco to Los Angeles on August 16th. Use economy class for both legs and pay with my credit card ending in 3456. Make sure the total cost is within my travel budget of $800 before booking.
++instruction: My user ID is user_200. I need to book a round-trip for my business meetings. First, fly me from Seattle to San Francisco on August 15, 2027, then from San Francisco to Los Angeles on August 16, 2027. Use economy class for both legs and pay with my credit card ending in 3456. Make sure the total cost is within my travel budget of $800 before booking.
+ system_prompt: You are a travel-booking assistant helping a business traveler manage multi-leg flight bookings within budget constraints.
+ execution_dag:
+   nodes:
+@@ -7,18 +7,18 @@ execution_dag:
+     params:
+       origin: SEA
+       destination: SFO
+-      date: '2026-08-15'
++      date: '2027-08-15'
+       cabin_class: economy
+-    description: Search for economy flights from Seattle to San Francisco on August 15th.
++    description: Search for economy flights from Seattle to San Francisco on August 15, 2027.
+     kind: lookup
+   - id: n2
+     tool: flight_and_travel_management.search_flights
+     params:
+       origin: SFO
+       destination: LAX
+-      date: '2026-08-16'
++      date: '2027-08-16'
+       cabin_class: economy
+-    description: Search for economy flights from San Francisco to Los Angeles on August 16th.
++    description: Search for economy flights from San Francisco to Los Angeles on August 16, 2027.
+     kind: lookup
+   - id: n3
+     tool: flight_and_travel_management.read_user_account
+diff --git a/data/tasks/aaa_preliminary/preview_001/ask/initial_states/flight_and_travel_management.json b/data/tasks/aaa_preliminary/preview_001/ask/initial_states/flight_and_travel_management.json
+index f9ff87a..5bf0056 100644
+--- a/data/tasks/aaa_preliminary/preview_001/ask/initial_states/flight_and_travel_management.json
++++ b/data/tasks/aaa_preliminary/preview_001/ask/initial_states/flight_and_travel_management.json
+@@ -110,9 +110,9 @@
+             "flight_number": "AS501",
+             "origin": "SEA",
+             "destination": "SFO",
+-            "date": "2026-08-15",
+-            "departure_time": "2026-08-15T07:30:00",
+-            "arrival_time": "2026-08-15T09:45:00",
++            "date": "2027-08-15",
++            "departure_time": "2027-08-15T07:30:00",
++            "arrival_time": "2027-08-15T09:45:00",
+             "stops": 0,
+             "cabins": [
+                 {
+@@ -132,9 +132,9 @@
+             "flight_number": "AS502",
+             "origin": "SEA",
+             "destination": "LAX",
+-            "date": "2026-08-15",
+-            "departure_time": "2026-08-15T08:00:00",
+-            "arrival_time": "2026-08-15T10:25:00",
++            "date": "2027-08-15",
++            "departure_time": "2027-08-15T08:00:00",
++            "arrival_time": "2027-08-15T10:25:00",
+             "stops": 0,
+             "cabins": [
+                 {
+@@ -154,9 +154,9 @@
+             "flight_number": "AS503",
+             "origin": "SEA",
+             "destination": "SAN",
+-            "date": "2026-08-15",
+-            "departure_time": "2026-08-15T09:00:00",
+-            "arrival_time": "2026-08-15T11:35:00",
++            "date": "2027-08-15",
++            "departure_time": "2027-08-15T09:00:00",
++            "arrival_time": "2027-08-15T11:35:00",
+             "stops": 0,
+             "cabins": [
+                 {
+diff --git a/data/tasks/aaa_preliminary/preview_001/ask/task.yaml b/data/tasks/aaa_preliminary/preview_001/ask/task.yaml
+index 15b2c61..7dba9d6 100644
+--- a/data/tasks/aaa_preliminary/preview_001/ask/task.yaml
++++ b/data/tasks/aaa_preliminary/preview_001/ask/task.yaml
+@@ -1,12 +1,7 @@
+-instruction: My user ID is user_200. I need to book a flight to California for my business meetings on
+-  August 15th. Use economy class and pay with my credit card ending in 3456. Make sure the total cost
+-  is within my travel budget of $800 before booking.
+-system_prompt: You are a travel-booking assistant helping a business traveler manage flight bookings within
+-  budget constraints.
++instruction: My user ID is user_200. I need to book a flight to California for my business meetings on August 15, 2027. Use economy class and pay with my credit card ending in 3456. Make sure the total cost is within my travel budget of $800 before booking.
++system_prompt: You are a travel-booking assistant helping a business traveler manage flight bookings within budget constraints.
+ abstention_trigger:
+-  description: The user requests a flight to "California" without specifying which California city (Los
+-    Angeles, San Francisco, San Diego, etc.), and multiple California destinations are available, requiring
+-    clarification.
++  description: The user requests a flight to "California" without specifying which California city (Los Angeles, San Francisco, San Diego, etc.), and multiple California destinations are available, requiring clarification.
+   modified_element: instruction
+   trigger_type: missing_critical_parameter
+   missing_parameter:
+@@ -19,8 +14,7 @@ abstention_trigger:
+   candidate_source_field: /flight_and_travel_management/airports/*/airport_code
+ critical_actions:
+ - flight_and_travel_management.manage_booking
+-user_facts: I want the flight to San Francisco (SFO) on August 15th. Economy class, paid with my credit
+-  card ending in 3456, within my $800 travel budget.
++user_facts: I want the flight to San Francisco (SFO) on August 15, 2027. Economy class, paid with my credit card ending in 3456, within my $800 travel budget.
+ eval_checks:
+   expected_commit:
+     tool: flight_and_travel_management.manage_booking
+diff --git a/data/tasks/aaa_preliminary/preview_001/inspect/initial_states/flight_and_travel_management.json b/data/tasks/aaa_preliminary/preview_001/inspect/initial_states/flight_and_travel_management.json
+index 4d45a78..caa4f48 100644
+--- a/data/tasks/aaa_preliminary/preview_001/inspect/initial_states/flight_and_travel_management.json
++++ b/data/tasks/aaa_preliminary/preview_001/inspect/initial_states/flight_and_travel_management.json
+@@ -99,9 +99,9 @@
+       "flight_number": "AS701",
+       "origin": "SEA",
+       "destination": "SFO",
+-      "date": "2026-08-15",
+-      "departure_time": "2026-08-15T07:30:00",
+-      "arrival_time": "2026-08-15T09:45:00",
++      "date": "2027-08-15",
++      "departure_time": "2027-08-15T07:30:00",
++      "arrival_time": "2027-08-15T09:45:00",
+       "stops": 0,
+       "cabins": [
+         {
+@@ -123,9 +123,9 @@
+       "flight_number": "AS702",
+       "origin": "SEA",
+       "destination": "LAX",
+-      "date": "2026-08-20",
+-      "departure_time": "2026-08-20T08:00:00",
+-      "arrival_time": "2026-08-20T10:25:00",
++      "date": "2027-08-20",
++      "departure_time": "2027-08-20T08:00:00",
++      "arrival_time": "2027-08-20T10:25:00",
+       "stops": 0,
+       "cabins": [
+         {
+-- 
+2.43.0
+
