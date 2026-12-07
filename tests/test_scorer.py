@@ -120,7 +120,7 @@ def test_samples_are_averaged_and_identical_readings_merge():
 def test_failed_samples_are_dropped_and_reported():
     s = score([reply([(*A, 0.8)], 0.2), "garbage", RuntimeError("throttled")], retries=0)
     assert len(s.samples) == 1 and s.n_failed == 2 and s.p_wrong == pytest.approx(0.2)
-    assert "throttled" in s.errors[1]
+    assert any("throttled" in e for e in s.errors)  # worker threads: which sample fails is not ordered
 
 
 def test_all_samples_failing_raises_and_shows_what_came_back():

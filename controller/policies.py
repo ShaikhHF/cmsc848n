@@ -1,4 +1,4 @@
-"""Policies the gate can call. v0 ships only plumbing policies.
+"""Policies the gate can call. Plumbing policies, the act-only gate, and the value-of-information gate.
 
 The real controller (scorer + loss model + V(q|h)) plugs in here later as a
 class with `name` and `async def decide(ctx) -> Decision`. Nothing in the gate
@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from typing import Callable
 
+from controller.costs import load_costs
 from controller.gate import Decision, DecisionContext
 from controller.scorer import ActionScorer, ScoreInput
 
@@ -68,19 +69,29 @@ class ActGatePolicy:
         )
 
 
-def _act_gate() -> ActGatePolicy:
-    scorer = ActionScorer(
+def _scorer() -> ActionScorer:
+    return ActionScorer(
         n_samples=int(os.environ.get("CONTROLLER_SCORER_SAMPLES", "3")),
         show_proposed=os.environ.get("CONTROLLER_SCORER_HIDE_PROPOSED") != "1",
     )
-    return ActGatePolicy(scorer, float(os.environ.get("CONTROLLER_C_MISTAKE", "10")),
-                         float(os.environ.get("CONTROLLER_C_ABSTAIN", "3")))
+
+
+def _act_gate() -> ActGatePolicy:
+    costs = load_costs()  # controller/costs.yaml, plus CONTROLLER_C_* overrides
+    return ActGatePolicy(_scorer(), costs.mistake, costs.abstain)
+
+
+def _value_gate():
+    from controller.value_gate import ValueGatePolicy
+
+    return ValueGatePolicy(_scorer(), load_costs())
 
 
 POLICIES: dict[str, Callable[[], object]] = {
     "always_act": AlwaysActPolicy,
     "always_abstain": AlwaysAbstainPolicy,
     "act_gate": _act_gate,
+    "value_gate": _value_gate,
 }
 
 

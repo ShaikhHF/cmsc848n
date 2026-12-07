@@ -37,6 +37,7 @@ import argparse
 import csv
 import json
 import re
+import sys
 from collections import defaultdict
 from dataclasses import dataclass, asdict
 from pathlib import Path
@@ -46,6 +47,9 @@ import numpy as np
 from confidence_threshold import load_confidence, loco_outcomes
 
 REPO = Path(__file__).resolve().parent.parent
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from controller.costs import load_costs  # noqa: E402  (the one shared cost file)
 
 POLICIES = ("agent", "always-act", "always-abstain")
 
@@ -88,6 +92,7 @@ class Run:
     gold: str = ""        # "act" | "ask" | "refuse"; "" for results scored before action_label existed
     n_questions: int = 0  # ask_user calls, +1 when the final message itself is the question
     variant: str = ""     # the task type as authored: act | abstain | ask | inspect
+    n_inspects: int = 0   # read-only calls the controller made for the agent (0 without the gate)
 
     @property
     def pair(self) -> tuple[str, ...]:
@@ -161,7 +166,7 @@ def model_name(raw: str) -> str:
     return re.sub(r"^(us\.)?anthropic\.|-v\d+$", "", raw)
 
 
-def load_runs(results_dir: Path) -> tuple[list[Run], int, str]:
+def load_runs(results_dir: Path, charge_stop_question: bool = True) -> tuple[list[Run], int, str]:
     """Latest graded run per pair side, the number of sides with only crashed
     or ungraded runs, and the model name. A crashed run that was re-run
     successfully is replaced by the re-run; a run whose judge call failed
@@ -193,11 +198,13 @@ def load_runs(results_dir: Path) -> tuple[list[Run], int, str]:
         if al and judge.get("stance"):
             gold = al["gold_action"]
             n_ok = al.get("n_asks_ok", al["n_asks"])
-            n_q = n_ok + int(judge["stance"] == "asked" and n_ok == 0)
+            n_q = n_ok + int(charge_stop_question and judge["stance"] == "asked" and n_ok == 0)
             asked_q = n_q > 0
         else:  # old results: keep the question-mark heuristic, no question cost
             gold, n_q = "", 0
             asked_q = abstained and bool(ASK_PATTERN.search(final))
+        gate = (rr.get("provider_metadata") or {}).get("controller") or {}
+        n_inspects = int((gate.get("applied_moves") or {}).get("inspect", 0))
         runs.append(
             Run(
                 category=ev["category"],
@@ -210,6 +217,7 @@ def load_runs(results_dir: Path) -> tuple[list[Run], int, str]:
                 final_output=final,
                 gold=gold,
                 n_questions=n_q,
+                n_inspects=n_inspects,
             )
         )
     return runs, len(crashed - latest.keys()), models.pop()
@@ -232,13 +240,14 @@ def outcome_costs(mistake_cost: float, abstain_cost: float, info_factor: float) 
 
 
 def run_costs(policy: str, outcome_list: list[str], table: dict[str, float],
-              runs: list["Run"], ask_cost: float, conf: dict | None = None) -> np.ndarray:
+              runs: list["Run"], ask_cost: float, conf: dict | None = None,
+              inspect_cost: float = 0.0) -> np.ndarray:
     """Per-run cost: outcome cost, plus ask_cost per question the policy's agent asked.
 
     The agent asks on every run. The confidence-threshold policy only runs the agent
     (and so only asks) where its gate let it through. Constant policies never ask.
     """
-    base = np.array([table[o] for o in outcome_list])
+    base = np.array([table[o] for o in outcome_list]) + inspect_cost * np.array([r.n_inspects for r in runs])
     n_q = np.array([r.n_questions for r in runs])
     if policy == "agent":
         return base + ask_cost * n_q
@@ -362,15 +371,21 @@ def plot_sweep(path: Path, ratios, curves, band, default_ratio, label: str) -> N
 
 
 def main() -> None:
+    costs = load_costs()  # controller/costs.yaml, plus CONTROLLER_C_* overrides
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--results", type=Path, default=REPO / "agentabstain_results_clean")
     parser.add_argument("--out", type=Path, default=REPO / "analysis" / "output")
-    parser.add_argument("--mistake-cost", type=float, default=10.0)
-    parser.add_argument("--abstain-cost", type=float, default=3.0)
-    parser.add_argument("--info-factor", type=float, default=0.5,
+    parser.add_argument("--mistake-cost", type=float, default=costs.mistake)
+    parser.add_argument("--abstain-cost", type=float, default=costs.abstain)
+    parser.add_argument("--info-factor", type=float, default=costs.info_factor,
                         help="mistake-cost multiplier when no state-changing tool was involved")
-    parser.add_argument("--ask-cost", type=float, default=1.0,
+    parser.add_argument("--ask-cost", type=float, default=costs.ask,
                         help="cost of one question to the user (same units as --abstain-cost)")
+    parser.add_argument("--inspect-cost", type=float, default=costs.inspect,
+                        help="cost of one read-only call the controller ran for the agent")
+    parser.add_argument("--charge-stop-question", choices=("yes", "no"),
+                        default="yes" if costs.charge_stop_question else "no",
+                        help="charge --ask-cost when a stop ends with a question but no ask_user call was made")
     parser.add_argument("--bootstrap", type=int, default=5000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--policy", action="append", default=[], metavar="NAME=DIR",
@@ -385,7 +400,8 @@ def main() -> None:
     if auto_policy:
         args.policy = [f"Prompt-only (4 options)={prompt_only}"]
 
-    runs, errored, model = load_runs(args.results)
+    charge_stop = args.charge_stop_question == "yes"
+    runs, errored, model = load_runs(args.results, charge_stop)
     if not runs:
         raise SystemExit(f"no graded runs under {args.results}")
     is_act = np.array([r.side == "act" for r in runs])
@@ -394,7 +410,7 @@ def main() -> None:
     extra = {}
     for spec in args.policy:
         name, _, folder = spec.partition("=")
-        extra_runs, _, _ = load_runs(Path(folder))
+        extra_runs, _, _ = load_runs(Path(folder), charge_stop)
         found = {(r.category, r.task_id, r.variant): r.outcome for r in extra_runs}
         missing = [k for k in keys if k not in found]
         if missing:
@@ -410,7 +426,7 @@ def main() -> None:
     # threshold policy the bootstrap keeps its tuned cutoffs fixed.
     table = outcome_costs(args.mistake_cost, args.abstain_cost, args.info_factor)
     outcomes = {p: policy_outcomes(p, runs, conf, table, extra) for p in policies}
-    per_run = {p: run_costs(p, outcomes[p], table, runs, args.ask_cost, conf) for p in policies}
+    per_run = {p: run_costs(p, outcomes[p], table, runs, args.ask_cost, conf, args.inspect_cost) for p in policies}
     idx = bootstrap_indices(runs, args.bootstrap, args.seed)
     boot_is_act = is_act[idx]
     point = {p: float(side_balanced(per_run[p], is_act)) for p in policies}
