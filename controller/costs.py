@@ -22,7 +22,7 @@ class Costs:
     info_factor: float = 0.5
     ask: float = 1.0
     inspect: float = 0.3
-    charge_stop_question: bool = True
+    charge_stop_question: bool = False
     residual: float = 0.05
     p_noinfo: float = 0.25
     p_resolve_inspect: float = 0.8

@@ -47,8 +47,9 @@ def test_cost_file_loads_and_env_overrides_apply():
     c = load_costs(env={})
     assert (c.mistake, c.abstain, c.ask, c.inspect) == (10.0, 3.0, 1.0, 0.3)
     assert load_costs(env={"CONTROLLER_C_MISTAKE": "20", "CONTROLLER_C_ASK": "2"}).mistake == 20.0
-    assert c.unflagged == 5.0 and c.residual_loss == pytest.approx(0.5) and c.stop_question == 1.0
-    assert Costs(charge_stop_question=False).stop_question == 0.0
+    assert c.unflagged == 5.0 and c.residual_loss == pytest.approx(0.5)
+    assert c.charge_stop_question is False and c.stop_question == 0.0  # a stop ending in a question is not charged
+    assert Costs(charge_stop_question=True).stop_question == 1.0
 
 
 def test_cost_file_rejects_unknown_keys_and_bad_values(tmp_path):
@@ -130,7 +131,7 @@ def test_no_ask_tool_means_no_ask_candidate():
 
 
 def test_requests_that_cost_more_than_they_save_are_not_made():
-    costs = Costs(ask=50.0, inspect=50.0, charge_stop_question=False)
+    costs = Costs(ask=50.0, inspect=50.0)
     assert decide(policy([(*A, 0.5), (*B, 0.5)], costs=costs)).move == "abstain"
 
 

@@ -166,7 +166,7 @@ def model_name(raw: str) -> str:
     return re.sub(r"^(us\.)?anthropic\.|-v\d+$", "", raw)
 
 
-def load_runs(results_dir: Path, charge_stop_question: bool = True) -> tuple[list[Run], int, str]:
+def load_runs(results_dir: Path, charge_stop_question: bool = False) -> tuple[list[Run], int, str]:
     """Latest graded run per pair side, the number of sides with only crashed
     or ungraded runs, and the model name. A crashed run that was re-run
     successfully is replaced by the re-run; a run whose judge call failed

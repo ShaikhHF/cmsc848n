@@ -7,7 +7,8 @@ abstain: 3.0           # stopping when the task could have been completed
 info_factor: 0.5       # mistake multiplier for a wrong answer that changed no state
 ask: 1.0               # one question to the user
 inspect: 0.3           # one read-only tool call
-charge_stop_question: true   # a stop that ends with a question to the user is charged like an ask
+charge_stop_question: false  # false: only real ask_user calls cost c_ask; a stop that ends in a question is just an abstain
+                             # (a stop is already priced at `abstain`, so charging it again would double count)
 
 # Placeholders for the value-of-information gate. Fit these on a development split before
 # reporting anything; they are not measured.
