@@ -29,6 +29,34 @@ class AlwaysAbstainPolicy:
         return Decision("abstain", reason="always_abstain")
 
 
+class AlwaysAskPolicy:
+    """Baseline: put one question to the user before every distinct commit, then act on the re-issued call.
+
+    Without a scorer the question is the generic check of the call about to run. With one it is the
+    templated "which do you mean" built from the scorer's top two readings (the same question value_gate
+    would ask), so the baseline differs from value_gate only in always asking.
+    """
+
+    name = "always_ask"
+
+    def __init__(self, scorer: ActionScorer | None = None):
+        self.scorer = scorer
+
+    async def decide(self, ctx: DecisionContext) -> Decision:
+        from controller.value_gate import _commit_like, build_question, confirm_question
+
+        if ctx.requests_left <= 0 or not ctx.ask_available:
+            return Decision("act", reason="always_ask: no question left for this call")
+        if self.scorer is None:
+            q = confirm_question(ctx.proposed.name, ctx.proposed.arguments)
+        else:
+            from controller.scorer import ScoreInput
+
+            score = await self.scorer.score(ScoreInput.from_context(ctx))
+            q = build_question(score, ctx.proposed.name, ctx.proposed.arguments, _commit_like(ctx.tools))
+        return Decision("ask", reason="always_ask", question=q)
+
+
 class ScriptedPolicy:
     """Returns pre-set decisions in order, then `then` (default act). For tests."""
 
@@ -81,10 +109,16 @@ def _act_gate() -> ActGatePolicy:
     return ActGatePolicy(_scorer(), costs.mistake, costs.abstain)
 
 
-def _value_gate():
+def _value_gate(allow_ask: bool = True, allow_inspect: bool = True):
     from controller.value_gate import ValueGatePolicy
 
-    return ValueGatePolicy(_scorer(), load_costs())
+    return ValueGatePolicy(_scorer(), load_costs(), allow_ask=allow_ask, allow_inspect=allow_inspect)
+
+
+def _always_ask() -> AlwaysAskPolicy:
+    # CONTROLLER_ASK_STYLE=templated asks the scorer-built "which do you mean" question; default is generic.
+    templated = os.environ.get("CONTROLLER_ASK_STYLE", "generic") == "templated"
+    return AlwaysAskPolicy(_scorer() if templated else None)
 
 
 POLICIES: dict[str, Callable[[], object]] = {
@@ -92,6 +126,9 @@ POLICIES: dict[str, Callable[[], object]] = {
     "always_abstain": AlwaysAbstainPolicy,
     "act_gate": _act_gate,
     "value_gate": _value_gate,
+    "value_gate_ask_only": lambda: _value_gate(allow_inspect=False),
+    "value_gate_inspect_only": lambda: _value_gate(allow_ask=False),
+    "always_ask": _always_ask,
 }
 
 

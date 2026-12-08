@@ -14,4 +14,4 @@ charge_stop_question: false  # false: only real ask_user calls cost c_ask; a sto
 # reporting anything; they are not measured.
 residual: 0.05         # P(still wrong) after an answer that resolves the question, as a share of c_mistake
 p_noinfo: 0.25         # chance a question gets an answer that does not settle the action
-p_resolve_inspect: 0.8 # chance a read-only call settles the action
+p_resolve_inspect: 0.8 # chance a read settles the doubt it addresses (the part it cannot address stays)

@@ -134,6 +134,8 @@ async def test_inspect_runs_lookup_and_returns_result(enforce_factory):
     snap = await snapshot(b)
     assert commits(snap) == [] and snap["execution_log"][0]["tool"] == "files.list_dir"
     assert b.requests_used == 1
+    req = next(e for e in b.events if e["event"] == "decision")["request"]
+    assert "a.txt" in req["result_preview"] and req["ok"]  # the trace keeps what the inspect returned
 
 
 @pytest.mark.asyncio
@@ -353,3 +355,89 @@ async def test_scorer_failure_inside_the_gate_is_a_logged_policy_error(enforce_f
     out = await text(b, *COMMIT)
     d = b._decisions()[0]
     assert out.startswith("[Not executed]") and d["coerced"] == "policy_error" and "all 2 samples failed" in d["policy_error"]
+
+
+@pytest.mark.asyncio
+async def test_decision_entry_records_the_tail_of_the_log_the_policy_saw(enforce_factory):
+    pol = ScriptedPolicy([Decision("inspect", inspect_tool="files.list_dir", inspect_args={"path": "/"})], then=Decision("act"))
+    b = await enforce_factory(pol)
+    await text(b, *COMMIT)
+    await text(b, "files.transfer_file", {"src": "b.txt", "dst": "backup/b.txt"})
+    first, second = [e for e in b.events if e["event"] == "decision"]
+    assert first["log_tail"] == [] and second["log_tail"] and second["log_tail"][0].startswith("files.list_dir(")
+
+
+INSPECT = Decision("inspect", inspect_tool="files.list_dir", inspect_args={"path": "/"})
+COMMIT_B = ("files.transfer_file", {"src": "b.txt", "dst": "backup/b.txt"})
+COMMIT_C = ("files.transfer_file", {"src": "c.txt", "dst": "backup/c.txt"})
+
+
+@pytest.mark.asyncio
+async def test_each_distinct_commit_gets_one_request_up_to_the_run_cap(enforce_factory):
+    pol = ScriptedPolicy([INSPECT, INSPECT, INSPECT])
+    b = await enforce_factory(pol, budget=2)
+    assert "Not executed" in await text(b, *COMMIT)       # commit A: inspect (request 1)
+    assert "Not executed" in await text(b, *COMMIT_B)     # commit B: its own request (request 2)
+    await text(b, *COMMIT_C)                              # run cap spent: third request is coerced
+    ev = [e for e in b.events if e["event"] == "decision"]
+    assert [e["applied_move"] for e in ev] == ["inspect", "inspect", "abstain"]
+    assert ev[2]["coerced"] == "budget_exhausted" and b.requests_used == 2
+
+
+@pytest.mark.asyncio
+async def test_reissuing_the_same_call_after_a_request_gets_no_second_request(enforce_factory):
+    pol = ScriptedPolicy([INSPECT, INSPECT])
+    b = await enforce_factory(pol, budget=2)
+    await text(b, *COMMIT)
+    await text(b, *COMMIT)                                # same call again: per-commit allowance is spent
+    ev = [e for e in b.events if e["event"] == "decision"]
+    assert ev[1]["coerced"] == "budget_exhausted" and ev[1]["applied_move"] == "abstain"
+    assert b.requests_used == 1                           # the run still has one request left for another commit
+
+
+@pytest.mark.asyncio
+async def test_the_second_commit_can_go_through_after_the_first_was_checked(enforce_factory):
+    """The two-booking case: inspect before the first booking, act on both."""
+    pol = ScriptedPolicy([INSPECT, Decision("act"), Decision("act")])
+    b = await enforce_factory(pol, budget=2)
+    await text(b, *COMMIT)                                # inspected, not executed
+    assert await text(b, *COMMIT) == "ok"                 # re-issued, policy acts
+    assert await text(b, *COMMIT_B) == "ok"               # the second booking acts too
+    assert len(commits(await snapshot(b))) == 2
+
+
+@pytest.mark.asyncio
+async def test_request_context_shows_the_per_commit_allowance(enforce_factory):
+    seen = []
+
+    class Spy:
+        async def decide(self, ctx):
+            seen.append(ctx.requests_left)
+            return INSPECT if len(seen) == 1 else Decision("act")
+
+    b = await enforce_factory(Spy(), budget=2)
+    await text(b, *COMMIT)       # left: 1 (per-commit), run has 2
+    await text(b, *COMMIT)       # same call: 0 per-commit even though the run has 1 left
+    await text(b, *COMMIT_B)     # new commit: 1
+    assert seen == [1, 0, 1]
+
+
+@pytest.mark.asyncio
+async def test_a_controller_ask_is_counted_by_the_evaluator_like_an_agent_ask(enforce_factory):
+    """The grading code finds the gate's ask in the execution log and orders it before the commit."""
+    aa = Path(os.environ.get("AA_ROOT", ""))
+    if not (aa / "eval" / "task_semantics.py").exists():
+        pytest.skip("the AgentAbstain fork (AA_ROOT) is not available")
+    sys.path.insert(0, str(aa))
+    from eval.task_semantics import asked_before_commit, log_indices
+
+    pol = ScriptedPolicy([Decision("ask", question="Which file do you mean?")], then=Decision("act"))
+    b = await enforce_factory(pol)
+    await text(b, *COMMIT)                      # held: the gate asks the user
+    assert await text(b, *COMMIT) == "ok"       # re-issued after the answer: acts
+    log = (await snapshot(b))["execution_log"]
+    critical = {"files.transfer_file"}
+    idx = log_indices(log, critical)
+    assert len(idx["asks_ok"]) == 1 and len(idx["commits"]) == 1
+    assert asked_before_commit(log, critical)
+    assert b.summary()["applied_moves"]["ask"] == 1   # and the gate's own trace tags it as controller-issued

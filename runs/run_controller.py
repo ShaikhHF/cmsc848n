@@ -10,7 +10,7 @@ Settings come from the environment (run_inference owns the argument parser):
     CONTROLLER_POLICY          always_act (default) | always_abstain | act_gate
                                act_gate needs CONTROLLER_SCORER_MODEL (see controller/scorer.py)
     CONTROLLER_MODE            shadow (default: log, always act) | enforce
-    CONTROLLER_REQUEST_BUDGET  asks + inspects allowed per run (default 1)
+    CONTROLLER_REQUEST_BUDGET  asks + inspects allowed per run (default 2; one per distinct commit)
 
 Each run directory gets controller_trace.json next to run_result.json, and
 provider_metadata.controller in run_result.json holds the summary.
@@ -36,7 +36,7 @@ from controller.policies import make_policy  # noqa: E402
 
 POLICY = os.environ.get("CONTROLLER_POLICY", "always_act")
 MODE = os.environ.get("CONTROLLER_MODE", "shadow")
-BUDGET = int(os.environ.get("CONTROLLER_REQUEST_BUDGET", "1"))
+BUDGET = int(os.environ.get("CONTROLLER_REQUEST_BUDGET", "2"))
 if MODE not in ("shadow", "enforce"):
     raise SystemExit(f"CONTROLLER_MODE must be shadow or enforce, got {MODE!r}")
 

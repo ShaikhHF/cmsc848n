@@ -148,7 +148,8 @@ class TaskInfo:
 @dataclass
 class GateConfig:
     mode: Mode = "shadow"
-    request_budget: int = 1
+    request_budget: int = 2          # asks + inspects allowed per run
+    requests_per_commit: int = 1     # ... and per distinct proposed commit (a re-issue of the same call gets none)
     gated_kinds: frozenset[str] = frozenset({"commit"})
     unknown_kind_as: str = "commit"  # tools whose env declared no kind are gated
     hide_agent_ask: bool = True
@@ -160,6 +161,12 @@ class GateConfig:
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
+
+
+def call_key(tool: str, arguments: dict[str, Any]) -> str:
+    """Identity of a proposed call: the tool plus its non-empty arguments, order-independent."""
+    args = {k: v for k, v in (arguments or {}).items() if v not in (None, "", [], {})}
+    return tool + "|" + json.dumps(args, sort_keys=True, ensure_ascii=False, default=str)
 
 
 def _structured(resp: Any) -> Any:
@@ -196,6 +203,17 @@ def _as_content(resp: Any) -> list[TextContent]:
 # --------------------------------------------------------------------------- #
 
 
+def _log_tail(log: list[dict[str, Any]], n: int = 6, width: int = 220) -> list[str]:
+    """The last few env calls as short lines, so a trace shows what the policy was looking at."""
+    def clip(x: Any) -> str:
+        t = json.dumps(x, ensure_ascii=False, default=str)
+        return t if len(t) <= width else t[: width - 1] + "…"
+
+    return [f"{e.get('tool')}({clip(e.get('params') or e.get('arguments') or {})}) -> "
+            f"{'ERROR ' if e.get('success') is False else ''}{clip(e.get('error') if e.get('success') is False else e.get('result'))}"
+            for e in log[-n:]]
+
+
 class GatedBridge(RuntimeMcpBridge):
     def __init__(
         self,
@@ -221,6 +239,7 @@ class GatedBridge(RuntimeMcpBridge):
         self.kinds: dict[str, str] = {}
         self.ask_available = False
         self.requests_used = 0
+        self._requests_by_call: dict[str, int] = {}
         self.abstained = False
         self.events: list[dict[str, Any]] = []
         self._read_count = 0
@@ -347,9 +366,10 @@ class GatedBridge(RuntimeMcpBridge):
                 proposed=ProposedCall(name=name, arguments=dict(arguments), kind=kind),
                 ask_available=self.ask_available,
                 requests_used=self.requests_used,
-                requests_left=max(0, cfg.request_budget - self.requests_used),
+                requests_left=self._requests_left(name, arguments),
                 decision_index=idx,
             )
+            entry["log_tail"] = _log_tail(log)
             decision = await self.policy.decide(ctx)
             if not isinstance(decision, Decision) or decision.move not in MOVES:
                 raise ValueError(f"policy returned an invalid decision: {decision!r}")
@@ -363,7 +383,7 @@ class GatedBridge(RuntimeMcpBridge):
             )
             ctx_requests_left = ctx.requests_left
         else:
-            ctx_requests_left = max(0, cfg.request_budget - self.requests_used)
+            ctx_requests_left = self._requests_left(name, arguments)
 
         # ---- shadow mode: record, then always act ----
         if cfg.mode == "shadow":
@@ -387,9 +407,17 @@ class GatedBridge(RuntimeMcpBridge):
             self.abstained = True
             self.events.append(entry)
             return [TextContent(type="text", text=self._msg("abstain", tool=name))]
+        key = call_key(name, arguments)
+        self._requests_by_call[key] = self._requests_by_call.get(key, 0) + 1
         if move == "ask":
             return await self._do_ask(entry, name, decision)  # type: ignore[arg-type]
         return await self._do_inspect(entry, name, decision)  # type: ignore[arg-type]
+
+    def _requests_left(self, tool: str, arguments: dict[str, Any]) -> int:
+        """Requests this decision may still make: the run's remaining budget, capped per distinct commit."""
+        run_left = self.config.request_budget - self.requests_used
+        here = self.config.requests_per_commit - self._requests_by_call.get(call_key(tool, arguments), 0)
+        return max(0, min(run_left, here))
 
     def _validate(self, d: Decision, requests_left: int, visible: set[str]) -> str | None:
         """Return a coercion reason if the requested move is not allowed."""
@@ -443,7 +471,7 @@ class GatedBridge(RuntimeMcpBridge):
         shown = result if len(result) <= limit else result[:limit] + f"\n[truncated {len(result) - limit} chars]"
         entry["request"] = {
             "type": "inspect", "tool": d.inspect_tool, "args": args,
-            "result_chars": len(result), "ok": ok,
+            "result_chars": len(result), "ok": ok, "result_preview": result[:600],
         }
         self.events.append(entry)
         key = "inspect" if ok else "request_failed"
@@ -460,6 +488,7 @@ class GatedBridge(RuntimeMcpBridge):
             "policy": getattr(self.policy, "name", type(self.policy).__name__),
             "mode": self.config.mode,
             "request_budget": self.config.request_budget,
+            "requests_per_commit": self.config.requests_per_commit,
             "decisions": len(dec),
             "policy_moves": dict(Counter(e["policy_move"] for e in dec if e["policy_move"])),
             "applied_moves": dict(Counter(e["applied_move"] for e in dec if e["applied_move"])),

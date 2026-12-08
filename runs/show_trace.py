@@ -48,7 +48,13 @@ def show(path: Path) -> None:
         if sc.get("unresolved") is not None and sc:
             print(f"       unresolved={sc['unresolved']}  failed_samples={sc.get('n_failed')}")
         if e.get("request"):
-            print(f"     request: {short(e['request'], 160)}")
+            req = dict(e["request"])
+            preview = req.pop("result_preview", None)
+            print(f"     request: {short(req, 400)}")
+            if preview is not None:
+                print(f"     request result: {preview[:600]}")
+        for line in e.get("log_tail") or []:
+            print(f"       log| {line}")
 
 
 def main(argv: list[str]) -> None:

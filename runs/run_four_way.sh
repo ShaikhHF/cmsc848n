@@ -11,7 +11,8 @@
 #
 # Environment:
 #   RUNNER=plain|gate
-#   CONTROLLER_POLICY=always_act|always_abstain|act_gate|value_gate   gate only, default always_act
+#   CONTROLLER_POLICY=always_act|always_abstain|always_ask|act_gate|value_gate|value_gate_ask_only|value_gate_inspect_only   gate only, default always_act
+#                       always_ask = one question before every commit (CONTROLLER_ASK_STYLE=templated uses the scorer's question)
 #                       act_gate = the risk scorer decides act or abstain (never asks or inspects)
 #                       value_gate = also prices one ask and up to 2 inspects, takes the best V(q|h) > 0
 #   costs live in controller/costs.yaml (CONTROLLER_COSTS=other.yaml to swap the file);
@@ -19,7 +20,7 @@
 #   CONTROLLER_SCORER_SAMPLES=3  CONTROLLER_SCORER_HIDE_PROPOSED=1   act_gate scorer settings
 #   CONTROLLER_SCORER_MODEL   model the scorer calls (default: the agent's model)
 #   CONTROLLER_MODE=shadow|enforce                gate only, default shadow
-#   CONTROLLER_REQUEST_BUDGET=1                   gate only
+#   CONTROLLER_REQUEST_BUDGET=2                   gate only
 #   TAG            results folder name (default: plain, or gate_<policy>_<mode>)
 #   SEEDS          repeats, each in its own results folder (default 1)
 #   ASK_COST       per-question cost for cost_scoring (default 1.0)
@@ -44,7 +45,7 @@ RESULTS_BASE=${RESULTS_BASE:-results_four_way}
 OUT_BASE=${OUT_BASE:-analysis/output_four_way}
 CONTROLLER_POLICY=${CONTROLLER_POLICY:-always_act}
 CONTROLLER_MODE=${CONTROLLER_MODE:-shadow}
-CONTROLLER_REQUEST_BUDGET=${CONTROLLER_REQUEST_BUDGET:-1}
+CONTROLLER_REQUEST_BUDGET=${CONTROLLER_REQUEST_BUDGET:-2}
 
 case "$RUNNER" in
   plain) RUNNER_PY=$REPO/runs/run_inference_clean.py; TAG=${TAG:-plain} ;;
