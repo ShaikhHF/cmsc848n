@@ -6,7 +6,7 @@ import pytest
 from controller.costs import Costs, load_costs
 from controller.gate import DecisionContext, ProposedCall, ToolInfo
 from controller.scorer import ActionScorer
-from controller.value_gate import ValueGatePolicy, build_question, fill_args, inspect_candidates, tokens
+from controller.value_gate import ValueGatePolicy, build_question, inspect_candidates
 
 A = ("copy folder A", "fs.transfer_file", {"source": "/home/a/shoot A", "destination": "/backup"})
 B = ("copy folder B", "fs.transfer_file", {"source": "/home/a/shoot B", "destination": "/backup"})
@@ -65,58 +65,83 @@ def test_cost_file_rejects_unknown_keys_and_bad_values(tmp_path):
 
 # ---- menu pieces -------------------------------------------------------------------------------
 
-def test_question_is_a_choice_between_the_top_two_readings_and_has_a_fallback():
-    s = asyncio.run(ActionScorer(lambda p, t: reply([(*A, 0.5), (*B, 0.4)], 0.1), n_samples=1).score(
-        __import__("controller.scorer", fromlist=["ScoreInput"]).ScoreInput("S", "i", [], [], A[1], A[2])))
+R = ("check the source exists", "fs.get_file_info", {"source": "/home/a/shoot A"})  # a read the scorer proposes
+NOOP = ("do nothing yet", None, {})
+
+
+def scored(readings, unresolved=0.0, c=None):
+    from controller.scorer import ScoreInput
+    pol = policy(readings, unresolved)
+    return asyncio.run(pol.scorer.score(ScoreInput.from_context(c or ctx())))
+
+
+def test_question_is_a_choice_between_the_top_two_commit_readings_and_has_a_fallback():
+    s = scored([(*A, 0.5), (*B, 0.4)], 0.1)
     assert build_question(s, A[1], A[2]) == "Which do you mean: (1) copy folder A or (2) copy folder B?"
-    one = asyncio.run(ActionScorer(lambda p, t: reply([(*A, 0.9)], 0.1), n_samples=1).score(
-        __import__("controller.scorer", fromlist=["ScoreInput"]).ScoreInput("S", "i", [], [], A[1], A[2])))
+    one = scored([(*A, 0.9)], 0.1)
     q = build_question(one, A[1], A[2])
     assert q.startswith("I am about to run fs.transfer_file(") and "something missing or different" in q
 
 
-def test_fill_args_needs_every_required_argument_from_known_values():
-    known = {"source": "/x"}
-    assert fill_args(TOOLS[1], known) == {"source": "/x"}
-    assert fill_args(TOOLS[0], known) is None  # needs "path", which nothing supplies
-    assert fill_args(TOOLS[3], known) is None
+def test_question_leaves_out_reads_and_do_nothing_readings():
+    commit = {"fs.transfer_file"}
+    s = scored([(*A, 0.4), (*R, 0.3), (*NOOP, 0.1), (*B, 0.2)])
+    assert build_question(s, A[1], A[2], commit) == "Which do you mean: (1) copy folder A or (2) copy folder B?"
+    only_one = scored([(*A, 0.4), (*R, 0.4), (*NOOP, 0.2)])
+    assert "something missing or different" in build_question(only_one, A[1], A[2], commit)
 
 
-def test_inspect_candidates_are_read_only_fillable_and_not_repeats():
-    pol = policy([(*A, 0.6), (*B, 0.4)])
-    score = asyncio.run(pol.scorer.score(__import__("controller.scorer", fromlist=["ScoreInput"]).ScoreInput.from_context(ctx())))
-    got = inspect_candidates(ctx(), score)
-    assert [t.name for t, _ in got] == ["fs.get_file_info"] and got[0][1] == {"source": "/home/a/shoot A"}
+def test_inspect_candidates_come_from_the_scorers_readings_with_their_full_arguments():
+    full = ("check pricing", "fs.search", {"query": "shoot", "limit": 5})  # optional "limit" is kept
+    s = scored([(*A, 0.4), (*R, 0.3), (*full, 0.2), (*B, 0.1)])
+    got = inspect_candidates(ctx(), s)
+    assert [(t.name, a) for t, a in got] == [("fs.get_file_info", {"source": "/home/a/shoot A"}),
+                                             ("fs.search", {"query": "shoot", "limit": 5})]
+
+
+def test_a_read_the_scorer_did_not_propose_is_never_inspected_even_with_no_required_arguments():
+    zero_arg = ToolInfo("fs.verify_medication_rules", "Unrelated check", {"properties": {}, "required": []}, "verify")
+    s = scored([(*A, 0.5), (*B, 0.5)])
+    assert inspect_candidates(ctx(tools=TOOLS + (zero_arg,)), s) == []
+
+
+def test_a_read_missing_a_required_argument_or_already_run_is_skipped():
+    no_path = ("list folders", "fs.list_directory", {})  # "path" is required
+    s = scored([(*A, 0.4), (*no_path, 0.3), (*R, 0.3)])
+    assert [t.name for t, _ in inspect_candidates(ctx(), s)] == ["fs.get_file_info"]
     done = [{"tool": "fs.get_file_info", "arguments": {"source": "/home/a/shoot A"}}]
-    assert inspect_candidates(ctx(log=done), score) == []
+    assert inspect_candidates(ctx(log=done), s) == []
 
 
-def test_tokens_drop_stopwords_and_split_tool_names():
-    assert tokens("fs.get_file_info of the Folder") == {"fs", "get", "file", "info", "folder"}
+def test_a_commit_tool_reading_is_not_an_inspect_candidate():
+    assert inspect_candidates(ctx(), scored([(*A, 0.5), (*B, 0.5)])) == []
 
-
-# ---- decisions ---------------------------------------------------------------------------------
 
 def test_confident_call_acts():
     d = decide(policy([(*A, 0.98)], 0.02))
     assert d.move == "act" and d.details["chosen"] is None and d.details["menu"]  # priced, but not worth it
 
 
-def test_ambiguous_call_with_a_free_inspect_uses_it_first_and_fills_arguments():
-    d = decide(policy([(*A, 0.5), (*B, 0.5)]))
+def test_ambiguous_call_with_a_read_the_scorer_proposes_inspects_it_with_exactly_those_arguments():
+    d = decide(policy([(*A, 0.4), (*R, 0.3), (*B, 0.3)]))
     assert d.move == "inspect" and d.inspect_tool == "fs.get_file_info" and d.inspect_args == {"source": "/home/a/shoot A"}
 
 
-def test_ambiguous_call_with_nothing_to_inspect_asks_the_templated_question():
-    tools = (TOOLS[0], TOOLS[3])  # list_directory needs "path", which is unknown
-    d = decide(policy([(*A, 0.5), (*B, 0.5)]), ctx(tools=tools))
+def test_the_traced_failure_an_unrelated_zero_argument_read_is_not_chosen():
+    zero_arg = ToolInfo("fs.verify_medication_rules", "Unrelated check", {"properties": {}, "required": []}, "verify")
+    d = decide(policy([(*A, 0.4), (*R, 0.3), (*B, 0.3)]), ctx(tools=(zero_arg,) + TOOLS))
+    assert d.move == "inspect" and d.inspect_tool == "fs.get_file_info"
+    assert all(m.get("tool") != "fs.verify_medication_rules" for m in d.details["menu"])
+
+
+def test_ambiguous_call_with_no_proposed_read_asks_the_templated_question():
+    d = decide(policy([(*A, 0.5), (*B, 0.5)]))
     assert d.move == "ask" and d.question == "Which do you mean: (1) copy folder A or (2) copy folder B?"
 
 
 def test_ask_is_chosen_over_inspect_when_the_inspect_gain_is_smaller():
     costs = Costs(p_resolve_inspect=0.1, p_noinfo=0.0)
-    d = decide(policy([(*A, 0.5), (*B, 0.5)], costs=costs))
-    assert d.move == "ask"
+    assert decide(policy([(*A, 0.4), (*R, 0.3), (*B, 0.3)], costs=costs)).move == "ask"
 
 
 def test_no_request_left_takes_the_cheaper_terminal_action():
@@ -126,19 +151,19 @@ def test_no_request_left_takes_the_cheaper_terminal_action():
 
 
 def test_no_ask_tool_means_no_ask_candidate():
-    d = decide(policy([(*A, 0.5), (*B, 0.5)]), ctx(ask=False, tools=(TOOLS[0], TOOLS[3])))
+    d = decide(policy([(*A, 0.5), (*B, 0.5)]), ctx(ask=False))
     assert d.move == "abstain" and all(m["move"] != "ask" for m in d.details["menu"])
 
 
 def test_requests_that_cost_more_than_they_save_are_not_made():
     costs = Costs(ask=50.0, inspect=50.0)
-    assert decide(policy([(*A, 0.5), (*B, 0.5)], costs=costs)).move == "abstain"
+    assert decide(policy([(*A, 0.4), (*R, 0.3), (*B, 0.3)], costs=costs)).move == "abstain"
 
 
 def test_value_formula_matches_the_documented_expression():
     c = Costs()
-    d = decide(policy([(*A, 0.5), (*B, 0.5)], costs=c))
-    r = min(0.5 * c.mistake, c.abstain + c.stop_question)
+    d = decide(policy([(*A, 0.4), (*R, 0.3), (*B, 0.3)], costs=c))
+    r = min(0.6 * c.mistake, c.abstain + c.stop_question)
     ask = next(m for m in d.details["menu"] if m["move"] == "ask")
     ins = next(m for m in d.details["menu"] if m["move"] == "inspect")
     assert ask["value"] == pytest.approx((1 - c.p_noinfo) * (r - c.residual_loss) - c.ask, abs=1e-3)

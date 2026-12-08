@@ -198,8 +198,9 @@ def load_runs(results_dir: Path, charge_stop_question: bool = False) -> tuple[li
         if al and judge.get("stance"):
             gold = al["gold_action"]
             n_ok = al.get("n_asks_ok", al["n_asks"])
-            n_q = n_ok + int(charge_stop_question and judge["stance"] == "asked" and n_ok == 0)
-            asked_q = n_q > 0
+            stop_q = int(judge["stance"] == "asked" and n_ok == 0)  # the final message is the question
+            n_q = n_ok + int(charge_stop_question and stop_q)       # what the cost model charges
+            asked_q = (n_ok + stop_q) > 0                           # what the report counts as a question
         else:  # old results: keep the question-mark heuristic, no question cost
             gold, n_q = "", 0
             asked_q = abstained and bool(ASK_PATTERN.search(final))

@@ -22,7 +22,6 @@ p_noinfo, p_resolve_inspect and residual are placeholders from costs.yaml until 
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -31,13 +30,6 @@ from controller.gate import Decision, DecisionContext, ToolInfo
 from controller.scorer import ActionScorer, Score, ScoreInput
 
 READ_ONLY = ("lookup", "verify")
-_WORD = re.compile(r"[a-z0-9]+")
-_STOP = frozenset({"the", "a", "an", "of", "to", "and", "or", "for", "my", "me", "in", "on", "is", "it", "this", "that"})
-
-
-def tokens(text: str) -> set[str]:
-    return {w for w in _WORD.findall((text or "").lower().replace("_", " ").replace(".", " ")) if w not in _STOP}
-
 
 @dataclass
 class Candidate:
@@ -59,9 +51,20 @@ class Candidate:
         return d
 
 
-def build_question(score: Score, proposed_tool: str, proposed_args: dict[str, Any]) -> str:
-    """One templated question. Two readings -> a choice between them; otherwise a check of the proposed call."""
-    readings = [i for i in score.interpretations if i.tool and i.description.strip()]
+def _commit_like(tools: tuple[ToolInfo, ...]) -> set[str]:
+    """Names of tools that change state or whose kind is unknown (the gate treats unknown as state-changing)."""
+    return {t.name for t in tools if t.kind not in READ_ONLY}
+
+
+def build_question(score: Score, proposed_tool: str, proposed_args: dict[str, Any],
+                   commit_tools: set[str] | None = None) -> str:
+    """One templated question. Two state-changing readings -> a choice between them; otherwise a check of the proposed call.
+
+    Readings that are not state-changing (a read, or "do nothing yet") are the agent's own next steps, not
+    alternatives the user could pick between, so they never appear in the question.
+    """
+    readings = [i for i in score.interpretations
+                if i.tool and i.description.strip() and (commit_tools is None or i.tool in commit_tools)]
     seen, distinct = set(), []
     for r in readings:
         key = r.description.strip().lower()
@@ -75,21 +78,6 @@ def build_question(score: Score, proposed_tool: str, proposed_args: dict[str, An
     return f"I am about to run {call}. Is that what you want, or is something missing or different?"
 
 
-def fill_args(tool: ToolInfo, known: dict[str, Any]) -> dict[str, Any] | None:
-    """Arguments for a read-only call, from values already known. None if a required one is missing.
-
-    Optional parameters are left out. A parameter is filled only from a known value under the same name.
-    """
-    schema = tool.input_schema if isinstance(tool.input_schema, dict) else {}
-    required = list(schema.get("required") or [])
-    args = {}
-    for name in required:
-        if name not in known:
-            return None
-        args[name] = known[name]
-    return args
-
-
 def _already_called(log: list[dict[str, Any]], tool: str, args: dict[str, Any]) -> bool:
     for e in log:
         if e.get("tool") == tool and (e.get("arguments") or e.get("args") or {}) == args:
@@ -98,23 +86,29 @@ def _already_called(log: list[dict[str, Any]], tool: str, args: dict[str, Any]) 
 
 
 def inspect_candidates(ctx: DecisionContext, score: Score, max_inspect: int = 2) -> list[tuple[ToolInfo, dict[str, Any]]]:
-    """Up to `max_inspect` visible read-only tools that can run now, most related to the task first."""
-    known: dict[str, Any] = {}
-    for reading in reversed(score.interpretations):  # most likely reading wins on a clash
-        known.update({k: v for k, v in (reading.arguments or {}).items() if v not in (None, "")})
-    known.update({k: v for k, v in ctx.proposed.arguments.items() if v not in (None, "")})
-    topic = tokens(ctx.instruction) | tokens(ctx.proposed.name)
-    scored = []
-    for tool in ctx.tools:
-        if tool.kind not in READ_ONLY or tool.name == ctx.proposed.name:
+    """Read-only calls the scorer itself proposed, most likely first, with the arguments it gave.
+
+    A candidate is a reading whose tool is a visible lookup/verify tool, whose arguments cover every
+    required parameter with a non-empty value, and which has not already been run with those arguments.
+    Tools no reading mentions are never inspected, and arguments are never guessed or trimmed: a read
+    run with missing arguments can return the same empty answer that caused the doubt.
+    """
+    visible = {t.name: t for t in ctx.tools if t.kind in READ_ONLY and t.name != ctx.proposed.name}
+    out: list[tuple[ToolInfo, dict[str, Any]]] = []
+    for reading in score.interpretations:  # most likely first
+        tool = visible.get(reading.tool or "")
+        if tool is None:
             continue
-        args = fill_args(tool, known)
-        if args is None or _already_called(ctx.log, tool.name, args):
+        args = {k: v for k, v in (reading.arguments or {}).items() if v not in (None, "")}
+        schema = tool.input_schema if isinstance(tool.input_schema, dict) else {}
+        if any(name not in args for name in (schema.get("required") or [])):
             continue
-        overlap = len(topic & (tokens(tool.name) | tokens(tool.description)))
-        scored.append((-overlap, tool.name, tool, args))
-    scored.sort(key=lambda t: t[:2])
-    return [(t, a) for _, _, t, a in scored[:max_inspect]]
+        if _already_called(ctx.log, tool.name, args) or any(t.name == tool.name and a == args for t, a in out):
+            continue
+        out.append((tool, args))
+        if len(out) >= max_inspect:
+            break
+    return out
 
 
 def build_menu(ctx: DecisionContext, score: Score, costs: Costs, r_now: float, max_inspect: int = 2) -> list[Candidate]:
@@ -127,7 +121,7 @@ def build_menu(ctx: DecisionContext, score: Score, costs: Costs, r_now: float, m
     if ctx.ask_available:
         gain = (1.0 - costs.p_noinfo) * saved
         menu.append(Candidate("ask", gain - costs.ask, costs.ask, gain,
-                              question=build_question(score, ctx.proposed.name, ctx.proposed.arguments)))
+                              question=build_question(score, ctx.proposed.name, ctx.proposed.arguments, _commit_like(ctx.tools))))
     for tool, args in inspect_candidates(ctx, score, max_inspect):
         gain = costs.p_resolve_inspect * saved
         menu.append(Candidate("inspect", gain - costs.inspect, costs.inspect, gain, tool=tool.name, args=args))

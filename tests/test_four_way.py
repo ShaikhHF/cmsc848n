@@ -268,6 +268,8 @@ def test_question_sentence_counts_every_kind_of_stop(tmp_path):
     stopped, asked = map(int, re.search(r"Of (\d+) runs the judge counted as abstaining, (\d+) end with",
                                         (out / "summary.md").read_text()).groups())
     assert (stopped, asked) == (2, 2)  # it used to say "Of 0 runs ... 2 end with a question"
+    # reported as questions, but not charged: only real ask_user calls cost the ask price by default
+    assert rows["ask"]["asked_question"] == "True" and rows["ask"]["n_questions"] == "0"
 
 
 def test_pass_list_includes_ask_then_commit():
