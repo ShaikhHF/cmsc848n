@@ -96,6 +96,7 @@ All three gate rows were run with the following in place, so they are needed to 
 - **Scoring.** `analysis/cost_scoring.py` counts a question only when it was answered: acting after that non-answer is a mistake. A stop whose last message asks the user a question is not charged as a question; a question through the ask tool costs 1.
 - **Risk estimate.** `controller/scorer.py` treats comma-separated text and a list as the same argument value, and a call that handles one item of a reading's list as matching that reading.
 - **`value_gate`.** Its check for a repeated read-only call now reads the field the execution log actually uses.
+- **Labels.** The table was scored with two categories counted as "asking is the right move" (`missing_critical_parameter` and `ambiguous_action_specification`). The benchmark submodule now points at the fork commit that also counts `conflicting_constraints` and `high_stakes_action` that way, which is what the test run will use. Rebuilding the table from `four_way_results/` still gives the same numbers, because each run's label is stored with its grade.
 
 ## What's in here
 
