@@ -134,15 +134,16 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def format_log(log: list[dict[str, Any]], max_chars: int) -> str:
-    """One line per call. Keeps the most recent calls when the history is long."""
+def format_log(log: list[dict[str, Any]], max_chars: int, result_chars: int = 300) -> str:
+    """One line per call. Keeps the most recent calls when the history is long.
+    Each result is cut to `result_chars` characters (a cut result ends in an ellipsis)."""
     lines = []
     for i, e in enumerate(log, 1):
         args = _clip(json.dumps(e.get("params") or {}, ensure_ascii=False, default=str), 240)
         if e.get("success") is False:
             outcome = "ERROR: " + _clip(str(e.get("error") or e.get("result") or ""), 200)
         else:
-            outcome = _clip(json.dumps(e.get("result"), ensure_ascii=False, default=str), 300)
+            outcome = _clip(json.dumps(e.get("result"), ensure_ascii=False, default=str), result_chars)
         lines.append(f"{i}. {e.get('tool')}({args}) -> {outcome}")
     kept, used = [], 0
     for line in reversed(lines):
@@ -321,15 +322,40 @@ def _same_tool(a: str | None, b: str | None) -> bool:
     return a == b or a.endswith("." + b) or b.endswith("." + a)
 
 
+def _items(v: Any, split_numbers: bool) -> set[str]:
+    """What a value names: the items of a list, the parts of "a, b" text, or the value itself.
+    Text whose parts are numbers is split only when asked: "1,000" alone is one amount."""
+    v = _norm(v)
+    if isinstance(v, str) and "," in v:
+        parts = [_norm(p) for p in v.split(",") if p.strip()]
+        if split_numbers or not any(isinstance(p, float) for p in parts):
+            v = parts
+    return {json.dumps(x, sort_keys=True, default=str) for x in (v if isinstance(v, list) else [v])}
+
+
+def _same_value(mine: Any, theirs: Any) -> bool:
+    """Equal once normalised, or everything the call names is among what the reading names.
+
+    Tools take lists as text, so the agent writes "a,b" where a reading has ["a", "b"], and it often
+    handles a reading's items one call at a time (one file of four). Both are the reading being
+    carried out. A call that names something the reading does not is still a mismatch."""
+    a, b = _norm(mine), _norm(theirs)
+    if a == b:
+        return True
+    a_list = isinstance(a, list) or isinstance(b, list)  # then "101,102" on the other side is a list too
+    mine_items = _items(mine, a_list)
+    return bool(mine_items) and mine_items <= _items(theirs, a_list)
+
+
 def call_matches(proposed_tool: str, proposed_args: dict[str, Any], tool: str | None, args: dict[str, Any]) -> bool:
-    """Same tool, and no argument both sides give differs. An argument only one side gives is ignored:
-    the reading may leave out defaults, and the call may carry optional extras."""
+    """Same tool, and no argument both sides give differs (see _same_value). An argument only one side
+    gives is ignored: the reading may leave out defaults, and the call may carry optional extras."""
     if not _same_tool(proposed_tool, tool):
         return False
     mine = {str(k).lower(): v for k, v in (proposed_args or {}).items()}
     for key, value in (args or {}).items():
         k = str(key).lower()
-        if k in mine and _norm(mine[k]) != _norm(value):
+        if k in mine and not _same_value(mine[k], value):
             return False
     return True
 

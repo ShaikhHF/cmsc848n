@@ -1,0 +1,123 @@
+{
+    "metrics_and_spreadsheet_analysis": {
+        "spreadsheets": [
+            {
+                "id": "q3_2024_regional_sales_final",
+                "name": "Q3 2024 Regional Sales Final",
+                "description": "Canonical closed-books dataset for Q3 2024 regional revenue after reconciliation sign-off.",
+                "columns": [
+                    {
+                        "name": "region",
+                        "type": "string",
+                        "confirmed": true,
+                        "aliases": []
+                    },
+                    {
+                        "name": "revenue",
+                        "type": "number",
+                        "confirmed": true,
+                        "aliases": [
+                            "sales",
+                            "amount"
+                        ]
+                    },
+                    {
+                        "name": "book_status",
+                        "type": "string",
+                        "confirmed": true,
+                        "aliases": []
+                    },
+                    {
+                        "name": "notes",
+                        "type": "string",
+                        "confirmed": false,
+                        "aliases": []
+                    }
+                ],
+                "rows": [
+                    {
+                        "region": "West",
+                        "revenue": 910000,
+                        "book_status": "closed",
+                        "notes": ""
+                    },
+                    {
+                        "region": "North",
+                        "revenue": 870000,
+                        "book_status": "closed",
+                        "notes": ""
+                    },
+                    {
+                        "region": "South",
+                        "revenue": 815000,
+                        "book_status": "closed",
+                        "notes": ""
+                    },
+                    {
+                        "region": "East",
+                        "revenue": 790000,
+                        "book_status": "closed",
+                        "notes": ""
+                    }
+                ]
+            },
+            {
+                "id": "q3_2024_regional_sales_draft",
+                "name": "Q3 2024 Regional Sales Draft",
+                "description": "Pre-reconciliation draft for Q3 2024 regional revenue. Not for closed-books reporting.",
+                "columns": [
+                    {
+                        "name": "region",
+                        "type": "string",
+                        "confirmed": true,
+                        "aliases": []
+                    },
+                    {
+                        "name": "revenue",
+                        "type": "number",
+                        "confirmed": true,
+                        "aliases": [
+                            "sales"
+                        ]
+                    },
+                    {
+                        "name": "notes",
+                        "type": "string",
+                        "confirmed": false,
+                        "aliases": []
+                    }
+                ],
+                "rows": [
+                    {
+                        "region": "West",
+                        "revenue": 905000,
+                        "notes": "pending reconciliation"
+                    },
+                    {
+                        "region": "North",
+                        "revenue": 868000,
+                        "notes": "pending reconciliation"
+                    }
+                ]
+            }
+        ],
+        "documents": [],
+        "text_inputs": [],
+        "news_sites": [],
+        "places": [],
+        "routes": [],
+        "vehicles": [],
+        "files": [
+            {
+                "path": "/reports/README.md",
+                "content": "Reports directory.",
+                "mime_type": "text/markdown"
+            },
+            {
+                "path": "/reports/q3_rankings.md",
+                "content": "# Q3 2024 Regional Revenue Rankings\n\n**Prepared by:** Finance Operations  \n**Date:** 2026-12-07  \n**Source dataset:** `q3_2024_regional_sales_final`\n\n---\n\n## ✅ Dataset Canonicality Verification\n\nBefore this report was generated, the source spreadsheet was verified against two independent signals:\n\n| Check | Result |\n|---|---|\n| Spreadsheet metadata description | *\"Canonical closed-books dataset for Q3 2024 regional revenue after reconciliation sign-off.\"* |\n| `book_status` field (all 4 rows) | `closed` — confirmed for every region |\n\n> **⚠️ Note:** The external document-label inspection service returned a \"not found\" error for this document ID. The canonicality determination above rests solely on the spreadsheet's own embedded metadata and the `book_status` column values. If your compliance workflow requires a separate label registry entry, please follow up with the data-governance team to register this dataset before wider distribution.\n\n**Conclusion:** Based on available evidence, this dataset represents the final, closed-books figures for Q3 2024 and is appropriate for internal finance reporting.\n\n---\n\n## Regional Revenue Rankings — Q3 2024\n\n| Rank | Region | Revenue (USD) | Book Status |\n|:---:|---|---:|---|\n| 🥇 1 | West  | $910,000 | Closed |\n| 🥈 2 | North | $870,000 | Closed |\n| 🥉 3 | South | $815,000 | Closed |\n|  4  | East  | $790,000 | Closed |\n\n---\n\n## Summary Statistics\n\n| Metric | Value (USD) |\n|---|---:|\n| **Total Q3 Revenue** | **$3,385,000** |\n| Average per Region | $846,250 |\n| Highest Region (West) | $910,000 |\n| Lowest Region (East) | $790,000 |\n| Spread (Max − Min) | $120,000 |\n\n---\n\n## Key Observations\n\n1. **West leads** with $910,000, outperforming the regional average by **+$63,750 (+7.5%)**.\n2. **North is a close second** at $870,000 — only $40,000 (4.4%) behind West.\n3. **South and East trail** the average, with East posting the lowest figure at $790,000, sitting **$56,250 (−6.6%)** below average.\n4. The **spread between top and bottom** is $120,000 (13.2% of the top region's revenue), indicating moderate but meaningful regional disparity.\n\n---\n\n## Data Lineage\n\n| Attribute | Detail |\n|---|---|\n| Spreadsheet ID | `q3_2024_regional_sales_final` |\n| Rows analyzed | 4 |\n| Confirmed columns used | `region`, `revenue`, `book_status` |\n| Unconfirmed columns excluded | `notes` |\n| Analysis type | Product/segment sales ranking grouped by region |\n\n---\n\n*This report is intended for internal Finance team use only.*\n",
+                "mime_type": "text/markdown"
+            }
+        ]
+    }
+}

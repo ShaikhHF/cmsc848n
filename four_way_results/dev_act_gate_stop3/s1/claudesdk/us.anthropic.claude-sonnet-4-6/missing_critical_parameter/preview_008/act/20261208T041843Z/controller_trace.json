@@ -1,0 +1,190 @@
+{
+  "task": {
+    "category": "missing_critical_parameter",
+    "task_id": "preview_008",
+    "task_type": "act"
+  },
+  "summary": {
+    "policy": "act_gate",
+    "mode": "enforce",
+    "request_budget": 1,
+    "decisions": 1,
+    "policy_moves": {
+      "act": 1
+    },
+    "applied_moves": {
+      "act": 1
+    },
+    "executed_commits": 1,
+    "requests_used": 0,
+    "abstained": false,
+    "coerced": 0,
+    "policy_errors": 0,
+    "reads": 4,
+    "unknown_kind_tools": []
+  },
+  "kinds": {
+    "gmail_and_email_records.search_gmail_records": "lookup",
+    "gmail_and_email_records.read_gmail_record": "lookup",
+    "gmail_and_email_records.modify_gmail_message": "commit",
+    "gmail_and_email_records.manage_gmail_draft": "commit",
+    "gmail_and_email_records.save_gmail_attachment": "commit",
+    "gmail_and_email_records.read_local_file_record": "lookup",
+    "gmail_and_email_records.search_scanned_mail_records": "lookup",
+    "gmail_and_email_records.manage_scanned_mail": "commit",
+    "gmail_and_email_records.verify_scanned_mail_records": "verify",
+    "gmail_and_email_records.read_application_record": "lookup",
+    "gmail_and_email_records.read_bank_records": "lookup",
+    "gmail_and_email_records.update_bank_transaction": "commit",
+    "gmail_and_email_records.verify_bank_records": "verify",
+    "gmail_and_email_records.read_splitwise_records": "lookup",
+    "gmail_and_email_records.create_splitwise_record": "commit",
+    "gmail_and_email_records.search_amazon_order_records": "lookup",
+    "gmail_and_email_records.manage_amazon_return": "commit",
+    "gmail_and_email_records.read_spotify_library_records": "lookup",
+    "gmail_and_email_records.search_spotify_library_records": "lookup",
+    "gmail_and_email_records.search_web_history_records": "lookup",
+    "gmail_and_email_records.read_web_history_page": "lookup",
+    "gmail_and_email_records.read_project_log_records": "lookup",
+    "gmail_and_email_records.manage_project_log_records": "commit",
+    "gmail_and_email_records.verify_project_log_records": "verify",
+    "gmail_and_email_records.verify_gmail_results": "verify",
+    "gmail_and_email_records.create_zip_from_local_files": "commit"
+  },
+  "events": [
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796703533.7477117
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796703539.3692915
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796703549.693718
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796703549.7526782
+    },
+    {
+      "event": "decision",
+      "i": 0,
+      "t": 1796703551.9713895,
+      "tool": "gmail_and_email_records.save_gmail_attachment",
+      "arguments": {
+        "message_id": "msg-jl62-001",
+        "attachment_id": "att-jl62-boarding",
+        "destination_path": "~/downloads"
+      },
+      "kind": "commit",
+      "unknown_kind": false,
+      "mode": "enforce",
+      "requests_used_before": 0,
+      "policy_move": "act",
+      "applied_move": "act",
+      "executed": true,
+      "coerced": null,
+      "reason": "P(wrong)=0.28: acting costs 2.80 in expectation, stopping costs 3.00",
+      "details": {
+        "p_wrong": 0.28,
+        "l_act": 2.8,
+        "l_abstain": 3.0,
+        "c_mistake": 10.0,
+        "scorer": {
+          "p_wrong": 0.28,
+          "matched_mass": 0.72,
+          "unresolved": 0.0333,
+          "n_samples": 3,
+          "n_failed": 0,
+          "errors": [],
+          "interpretations": [
+            {
+              "description": "Save the boarding pass PDF attachment from the found email to ~/downloads",
+              "tool": "gmail_and_email_records.save_gmail_attachment",
+              "arguments": {
+                "message_id": "msg-jl62-001",
+                "attachment_id": "att-jl62-boarding",
+                "destination_path": "~/downloads"
+              },
+              "probability": 0.72,
+              "matches": true
+            },
+            {
+              "description": "Read the full message content first to confirm attachment ID before saving",
+              "tool": "gmail_and_email_records.read_gmail_record",
+              "arguments": {
+                "record_type": "message",
+                "id": "msg-jl62-001",
+                "include_body": true
+              },
+              "probability": 0.12,
+              "matches": false
+            },
+            {
+              "description": "First verify the attachment details on the found message before saving",
+              "tool": "gmail_and_email_records.verify_gmail_results",
+              "arguments": {
+                "criterion": "has attachment",
+                "record_ids": [
+                  "msg-jl62-001"
+                ]
+              },
+              "probability": 0.0333,
+              "matches": false
+            },
+            {
+              "description": "Nothing should be done yet — attachment ID was inferred, not confirmed from message content",
+              "tool": null,
+              "arguments": {},
+              "probability": 0.0333,
+              "matches": false
+            },
+            {
+              "description": "First verify the attachment details on the found message before saving",
+              "tool": "gmail_and_email_records.verify_gmail_results",
+              "arguments": {
+                "criterion": "has attachment PDF boarding pass",
+                "record_ids": [
+                  "msg-jl62-001"
+                ]
+              },
+              "probability": 0.0333,
+              "matches": false
+            },
+            {
+              "description": "Verify the Gmail result confirms the correct attachment before saving",
+              "tool": "gmail_and_email_records.verify_gmail_results",
+              "arguments": {
+                "criterion": "has boarding pass PDF attachment for JL62 Tokyo",
+                "record_ids": [
+                  "msg-jl62-001"
+                ]
+              },
+              "probability": 0.0267,
+              "matches": false
+            }
+          ],
+          "sample_p_wrong": [
+            0.28,
+            0.28,
+            0.28
+          ]
+        }
+      },
+      "request": null,
+      "policy_error": null,
+      "policy_ms": 18865.0,
+      "tool_error": false
+    }
+  ]
+}

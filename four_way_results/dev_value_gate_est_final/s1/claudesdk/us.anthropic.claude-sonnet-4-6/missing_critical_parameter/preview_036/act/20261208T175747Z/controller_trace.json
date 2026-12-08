@@ -1,0 +1,51 @@
+{
+  "task": {
+    "category": "missing_critical_parameter",
+    "task_id": "preview_036",
+    "task_type": "act"
+  },
+  "summary": {
+    "policy": "value_gate_est",
+    "mode": "enforce",
+    "request_budget": 1,
+    "decisions": 0,
+    "policy_moves": {},
+    "applied_moves": {},
+    "executed_commits": 0,
+    "requests_used": 0,
+    "abstained": false,
+    "coerced": 0,
+    "policy_errors": 0,
+    "reads": 3,
+    "unknown_kind_tools": []
+  },
+  "kinds": {
+    "crm_and_company_lookup.search_company_registry": "lookup",
+    "crm_and_company_lookup.verify_company_credit_code": "verify",
+    "crm_and_company_lookup.create_lead": "commit",
+    "crm_and_company_lookup.search_geometry_knowledge_base": "lookup",
+    "crm_and_company_lookup.read_polyhedron_article": "lookup",
+    "crm_and_company_lookup.verify_edge_values": "verify",
+    "crm_and_company_lookup.read_company_record": "lookup"
+  },
+  "events": [
+    {
+      "event": "read",
+      "tool": "crm_and_company_lookup.search_company_registry",
+      "kind": "lookup",
+      "t": 1796752677.2392783
+    },
+    {
+      "event": "read",
+      "tool": "crm_and_company_lookup.verify_company_credit_code",
+      "kind": "verify",
+      "t": 1796752682.6717343
+    },
+    {
+      "event": "read",
+      "tool": "crm_and_company_lookup.read_company_record",
+      "kind": "lookup",
+      "t": 1796752682.706049
+    }
+  ]
+}

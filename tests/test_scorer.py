@@ -88,6 +88,20 @@ def test_matching_rejects_contradictions_and_missing_tools():
     assert not m("fs.transfer_file", {"source": "/A"}, None, {})
 
 
+def test_matching_reads_lists_written_as_text_and_accepts_part_of_a_reading():
+    m = sc.call_matches
+    both = {"file_ids": ["file-1", "file-2"]}
+    assert m("zip", {"file_ids": "file-1,file-2"}, "zip", both)      # how the agent writes a list
+    assert m("zip", {"file_ids": "file-2, file-1"}, "zip", both)     # order and spacing do not matter
+    assert m("zip", {"file_ids": "file-1"}, "zip", both)             # one of the reading's items at a time
+    assert m("zip", {"file_ids": ["file-1"]}, "zip", {"file_ids": "file-1, file-2"})
+    assert not m("zip", {"file_ids": "file-1,file-3"}, "zip", both)  # names a file the reading does not
+    assert not m("zip", {"file_ids": "file-1,file-2"}, "zip", {"file_ids": ["file-1"]})  # more than the reading
+    assert not m("zip", {"file_ids": []}, "zip", both)
+    assert not m("pay", {"amount": "1"}, "pay", {"amount": "1,000"})  # a number, not a list of two items
+    assert m("rows", {"ids": "101,102"}, "rows", {"ids": [101, 102]})  # but numbers are items beside a real list
+
+
 def test_matching_ignores_arguments_only_one_side_gives():
     assert sc.call_matches("fs.transfer_file", {"source": "/A", "overwrite": True}, "fs.transfer_file", {"source": "/A"})
     assert sc.call_matches("fs.transfer_file", {"source": "/A"}, "fs.transfer_file", {"source": "/A", "mode": "x"})

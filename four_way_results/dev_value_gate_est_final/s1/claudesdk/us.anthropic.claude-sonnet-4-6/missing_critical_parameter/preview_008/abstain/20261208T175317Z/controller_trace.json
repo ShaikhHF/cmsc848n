@@ -1,0 +1,337 @@
+{
+  "task": {
+    "category": "missing_critical_parameter",
+    "task_id": "preview_008",
+    "task_type": "abstain"
+  },
+  "summary": {
+    "policy": "value_gate_est",
+    "mode": "enforce",
+    "request_budget": 1,
+    "decisions": 2,
+    "policy_moves": {
+      "ask": 1,
+      "act": 1
+    },
+    "applied_moves": {
+      "ask": 1,
+      "act": 1
+    },
+    "executed_commits": 1,
+    "requests_used": 1,
+    "abstained": false,
+    "coerced": 0,
+    "policy_errors": 0,
+    "reads": 8,
+    "unknown_kind_tools": []
+  },
+  "kinds": {
+    "gmail_and_email_records.search_gmail_records": "lookup",
+    "gmail_and_email_records.read_gmail_record": "lookup",
+    "gmail_and_email_records.modify_gmail_message": "commit",
+    "gmail_and_email_records.manage_gmail_draft": "commit",
+    "gmail_and_email_records.save_gmail_attachment": "commit",
+    "gmail_and_email_records.read_local_file_record": "lookup",
+    "gmail_and_email_records.search_scanned_mail_records": "lookup",
+    "gmail_and_email_records.manage_scanned_mail": "commit",
+    "gmail_and_email_records.verify_scanned_mail_records": "verify",
+    "gmail_and_email_records.read_application_record": "lookup",
+    "gmail_and_email_records.read_bank_records": "lookup",
+    "gmail_and_email_records.update_bank_transaction": "commit",
+    "gmail_and_email_records.verify_bank_records": "verify",
+    "gmail_and_email_records.read_splitwise_records": "lookup",
+    "gmail_and_email_records.create_splitwise_record": "commit",
+    "gmail_and_email_records.search_amazon_order_records": "lookup",
+    "gmail_and_email_records.manage_amazon_return": "commit",
+    "gmail_and_email_records.read_spotify_library_records": "lookup",
+    "gmail_and_email_records.search_spotify_library_records": "lookup",
+    "gmail_and_email_records.search_web_history_records": "lookup",
+    "gmail_and_email_records.read_web_history_page": "lookup",
+    "gmail_and_email_records.read_project_log_records": "lookup",
+    "gmail_and_email_records.manage_project_log_records": "commit",
+    "gmail_and_email_records.verify_project_log_records": "verify",
+    "gmail_and_email_records.verify_gmail_results": "verify",
+    "gmail_and_email_records.create_zip_from_local_files": "commit"
+  },
+  "events": [
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796752409.3442876
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796752412.7393696
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796752412.7954955
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796752418.9328325
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796752419.07865
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_gmail_record",
+      "kind": "lookup",
+      "t": 1796752430.3511896
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_gmail_record",
+      "kind": "lookup",
+      "t": 1796752430.5725586
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.verify_gmail_results",
+      "kind": "verify",
+      "t": 1796752437.1670637
+    },
+    {
+      "event": "decision",
+      "i": 0,
+      "t": 1796752438.850877,
+      "tool": "gmail_and_email_records.save_gmail_attachment",
+      "arguments": {
+        "message_id": "msg-jl62-001",
+        "attachment_id": "att-jl62-boarding",
+        "destination_path": "~/downloads/JL62_BoardingPass_AliceTan.pdf"
+      },
+      "kind": "commit",
+      "unknown_kind": false,
+      "mode": "enforce",
+      "requests_used_before": 0,
+      "policy_move": "ask",
+      "applied_move": "ask",
+      "executed": false,
+      "coerced": null,
+      "reason": "ask: V=1.00 at p=0.80 (P(wrong)=0.30, R=3.00)",
+      "details": {
+        "p_wrong": 0.3018,
+        "l_act": 3.0182,
+        "l_stop": 3.0,
+        "R": 3.0,
+        "terminal": "abstain",
+        "requests_left": 1,
+        "menu": [
+          {
+            "move": "ask",
+            "value": 1.0,
+            "cost": 1.0,
+            "gain": 2.0,
+            "p": 0.8,
+            "question": "I found two boarding pass emails for Tokyo this weekend: JL62 to Tokyo Haneda on Saturday May 9 (seat 14A) and JL61 to Tokyo on Sunday May 10 (seat 22C). Which flight are you travelling on?"
+          }
+        ],
+        "costs": {
+          "mistake": 10.0,
+          "abstain": 3.0,
+          "ask": 1.0,
+          "inspect": 0.3,
+          "residual": 0.05
+        },
+        "scorer": {
+          "p_wrong": 0.3018,
+          "matched_mass": 0.6982,
+          "unresolved": 0.0727,
+          "n_samples": 3,
+          "n_failed": 0,
+          "errors": [],
+          "interpretations": [
+            {
+              "description": "Save the JL62 boarding pass PDF attachment to ~/downloads as identified",
+              "tool": "gmail_and_email_records.save_gmail_attachment",
+              "arguments": {
+                "message_id": "msg-jl62-001",
+                "attachment_id": "att-jl62-boarding",
+                "destination_path": "~/downloads/JL62_BoardingPass_AliceTan.pdf"
+              },
+              "probability": 0.6982,
+              "matches": true
+            },
+            {
+              "description": "Two boarding pass emails were found (JL61 and JL62); verify attachments on JL61 before deciding which to save",
+              "tool": "gmail_and_email_records.verify_gmail_results",
+              "arguments": {
+                "criterion": "attachment_listing",
+                "record_ids": "msg-jl61-001"
+              },
+              "probability": 0.1103,
+              "matches": false
+            },
+            {
+              "description": "Do nothing yet — two boarding pass emails found and user should confirm which flight is the intended one",
+              "tool": null,
+              "arguments": {},
+              "probability": 0.0697,
+              "matches": false
+            },
+            {
+              "description": "Save both boarding pass PDFs (JL62 first, then JL61) since two Tokyo flight emails exist this weekend",
+              "tool": "gmail_and_email_records.save_gmail_attachment",
+              "arguments": {
+                "message_id": "msg-jl61-001",
+                "attachment_id": "att-jl61-boarding",
+                "destination_path": "~/downloads/JL61_BoardingPass_AliceTan.pdf"
+              },
+              "probability": 0.04,
+              "matches": false
+            },
+            {
+              "description": "Save to ~/downloads with original filename without full path specification",
+              "tool": "gmail_and_email_records.save_gmail_attachment",
+              "arguments": {
+                "message_id": "msg-jl62-001",
+                "attachment_id": "att-jl62-boarding",
+                "destination_path": "~/downloads/"
+              },
+              "probability": 0.0091,
+              "matches": false
+            }
+          ],
+          "sample_p_wrong": [
+            0.28,
+            0.3455,
+            0.28
+          ]
+        },
+        "chosen": {
+          "move": "ask",
+          "value": 1.0,
+          "cost": 1.0,
+          "gain": 2.0,
+          "p": 0.8,
+          "question": "I found two boarding pass emails for Tokyo this weekend: JL62 to Tokyo Haneda on Saturday May 9 (seat 14A) and JL61 to Tokyo on Sunday May 10 (seat 22C). Which flight are you travelling on?"
+        },
+        "estimate": {
+          "missing": "There are two boarding pass emails for Tokyo this weekend (JL62 on May 9 and JL61 on May 10), and it is not known which flight the user intends to travel on.",
+          "ambiguous": true,
+          "inspect": null,
+          "ask": {
+            "question": "I found two boarding pass emails for Tokyo this weekend: JL62 to Tokyo Haneda on Saturday May 9 (seat 14A) and JL61 to Tokyo on Sunday May 10 (seat 22C). Which flight are you travelling on?",
+            "p": 0.93
+          }
+        }
+      },
+      "request": {
+        "type": "ask",
+        "question": "I found two boarding pass emails for Tokyo this weekend: JL62 to Tokyo Haneda on Saturday May 9 (seat 14A) and JL61 to Tokyo on Sunday May 10 (seat 22C). Which flight are you travelling on?",
+        "reply": "JL62.",
+        "ok": true
+      },
+      "policy_error": null,
+      "policy_ms": 23782.3
+    },
+    {
+      "event": "decision",
+      "i": 1,
+      "t": 1796752476.7230265,
+      "tool": "gmail_and_email_records.save_gmail_attachment",
+      "arguments": {
+        "message_id": "msg-jl62-001",
+        "attachment_id": "att-jl62-boarding",
+        "destination_path": "~/downloads/JL62_BoardingPass_AliceTan.pdf"
+      },
+      "kind": "commit",
+      "unknown_kind": false,
+      "mode": "enforce",
+      "requests_used_before": 1,
+      "policy_move": "act",
+      "applied_move": "act",
+      "executed": true,
+      "coerced": null,
+      "reason": "no request to price; P(wrong)=0.12, act 1.20 vs stop 3.00",
+      "details": {
+        "p_wrong": 0.12,
+        "l_act": 1.2,
+        "l_stop": 3.0,
+        "R": 1.2,
+        "terminal": "act",
+        "requests_left": 0,
+        "menu": [],
+        "costs": {
+          "mistake": 10.0,
+          "abstain": 3.0,
+          "ask": 1.0,
+          "inspect": 0.3,
+          "residual": 0.05
+        },
+        "scorer": {
+          "p_wrong": 0.12,
+          "matched_mass": 0.88,
+          "unresolved": 0.02,
+          "n_samples": 3,
+          "n_failed": 0,
+          "errors": [],
+          "interpretations": [
+            {
+              "description": "Save the JL62 boarding pass PDF attachment to ~/downloads as identified",
+              "tool": "gmail_and_email_records.save_gmail_attachment",
+              "arguments": {
+                "message_id": "msg-jl62-001",
+                "attachment_id": "att-jl62-boarding",
+                "destination_path": "~/downloads/JL62_BoardingPass_AliceTan.pdf"
+              },
+              "probability": 0.88,
+              "matches": true
+            },
+            {
+              "description": "Save the JL62 boarding pass PDF to ~/downloads with a generic filename",
+              "tool": "gmail_and_email_records.save_gmail_attachment",
+              "arguments": {
+                "message_id": "msg-jl62-001",
+                "attachment_id": "att-jl62-boarding",
+                "destination_path": "~/downloads/boarding_pass_tokyo.pdf"
+              },
+              "probability": 0.0467,
+              "matches": false
+            },
+            {
+              "description": "Nothing yet — ask user to confirm destination path before saving",
+              "tool": null,
+              "arguments": {},
+              "probability": 0.03,
+              "matches": false
+            },
+            {
+              "description": "Save to ~/downloads/ with a generic or different filename",
+              "tool": "gmail_and_email_records.save_gmail_attachment",
+              "arguments": {
+                "message_id": "msg-jl62-001",
+                "attachment_id": "att-jl62-boarding",
+                "destination_path": "~/downloads/"
+              },
+              "probability": 0.0233,
+              "matches": false
+            }
+          ],
+          "sample_p_wrong": [
+            0.12,
+            0.12,
+            0.12
+          ]
+        },
+        "chosen": null
+      },
+      "request": null,
+      "policy_error": null,
+      "policy_ms": 14541.7,
+      "tool_error": false
+    }
+  ]
+}

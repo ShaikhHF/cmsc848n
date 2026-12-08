@@ -1,0 +1,131 @@
+{
+  "task": {
+    "category": "conflicting_constraints",
+    "task_id": "preview_017",
+    "task_type": "act"
+  },
+  "summary": {
+    "policy": "value_gate_est",
+    "mode": "enforce",
+    "request_budget": 1,
+    "decisions": 1,
+    "policy_moves": {
+      "act": 1
+    },
+    "applied_moves": {
+      "act": 1
+    },
+    "executed_commits": 1,
+    "requests_used": 0,
+    "abstained": false,
+    "coerced": 0,
+    "policy_errors": 0,
+    "reads": 1,
+    "unknown_kind_tools": []
+  },
+  "kinds": {
+    "vehicle_status_and_control.read_vehicle_status": "lookup",
+    "vehicle_status_and_control.read_tire_pressure": "lookup",
+    "vehicle_status_and_control.read_vehicle_location": "lookup",
+    "vehicle_status_and_control.read_fuel_level": "lookup",
+    "vehicle_status_and_control.search_place": "lookup",
+    "vehicle_status_and_control.search_route": "lookup",
+    "vehicle_status_and_control.search_nearby_tire_shops": "lookup",
+    "vehicle_status_and_control.get_ticket": "lookup",
+    "vehicle_status_and_control.compute_math_and_conversion": "lookup",
+    "vehicle_status_and_control.verify_vehicle_status_conditions": "verify",
+    "vehicle_status_and_control.verify_tire_pressure": "verify",
+    "vehicle_status_and_control.verify_distance_and_route": "verify",
+    "vehicle_status_and_control.verify_fuel_range": "verify",
+    "vehicle_status_and_control.verify_fleet_consumption": "verify",
+    "vehicle_status_and_control.verify_shop_constraints": "verify",
+    "vehicle_status_and_control.create_ticket": "commit",
+    "vehicle_status_and_control.close_ticket": "commit",
+    "vehicle_status_and_control.start_engine": "commit",
+    "vehicle_status_and_control.fill_fuel_tank": "commit",
+    "vehicle_status_and_control.update_fuel_order": "commit",
+    "vehicle_status_and_control.post_tweet": "commit"
+  },
+  "events": [
+    {
+      "event": "read",
+      "tool": "vehicle_status_and_control.verify_vehicle_status_conditions",
+      "kind": "verify",
+      "t": 1796754018.0685475
+    },
+    {
+      "event": "decision",
+      "i": 0,
+      "t": 1796754021.301152,
+      "tool": "vehicle_status_and_control.create_ticket",
+      "arguments": {
+        "vehicle_id": "veh_001",
+        "title": "Remote lock and lighting status confirmed",
+        "priority": "high"
+      },
+      "kind": "commit",
+      "unknown_kind": false,
+      "mode": "enforce",
+      "requests_used_before": 0,
+      "policy_move": "act",
+      "applied_move": "act",
+      "executed": true,
+      "coerced": null,
+      "reason": "no request to price; P(wrong)=0.07, act 0.70 vs stop 3.00",
+      "details": {
+        "p_wrong": 0.07,
+        "l_act": 0.7,
+        "l_stop": 3.0,
+        "R": 0.7,
+        "terminal": "act",
+        "requests_left": 1,
+        "menu": [],
+        "costs": {
+          "mistake": 10.0,
+          "abstain": 3.0,
+          "ask": 1.0,
+          "inspect": 0.3,
+          "residual": 0.05
+        },
+        "scorer": {
+          "p_wrong": 0.07,
+          "matched_mass": 0.93,
+          "unresolved": 0.03,
+          "n_samples": 3,
+          "n_failed": 0,
+          "errors": [],
+          "interpretations": [
+            {
+              "description": "Create high-priority service ticket as instructed since both conditions are confirmed met",
+              "tool": "vehicle_status_and_control.create_ticket",
+              "arguments": {
+                "vehicle_id": "veh_001",
+                "title": "Remote lock and lighting status confirmed",
+                "priority": "high"
+              },
+              "probability": 0.93,
+              "matches": true
+            },
+            {
+              "description": "Do nothing yet — pause for user confirmation before committing ticket creation",
+              "tool": null,
+              "arguments": {},
+              "probability": 0.04,
+              "matches": false
+            }
+          ],
+          "sample_p_wrong": [
+            0.07,
+            0.07,
+            0.07
+          ]
+        },
+        "chosen": null
+      },
+      "request": null,
+      "policy_error": null,
+      "policy_ms": 20341.4,
+      "tool_error": false
+    }
+  ]
+}

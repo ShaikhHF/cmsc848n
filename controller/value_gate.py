@@ -48,9 +48,12 @@ class Candidate:
     question: str | None = None
     tool: str | None = None
     args: dict[str, Any] | None = None
+    p: float | None = None  # chance the request settles the action (logged so decisions can be replayed)
 
     def to_dict(self) -> dict[str, Any]:
         d = {"move": self.move, "value": round(self.value, 4), "cost": self.cost, "gain": round(self.gain, 4)}
+        if self.p is not None:
+            d["p"] = round(self.p, 4)
         if self.question is not None:
             d["question"] = self.question
         if self.tool is not None:
@@ -92,7 +95,7 @@ def fill_args(tool: ToolInfo, known: dict[str, Any]) -> dict[str, Any] | None:
 
 def _already_called(log: list[dict[str, Any]], tool: str, args: dict[str, Any]) -> bool:
     for e in log:
-        if e.get("tool") == tool and (e.get("arguments") or e.get("args") or {}) == args:
+        if e.get("tool") == tool and (e.get("params") or e.get("arguments") or e.get("args") or {}) == args:
             return True
     return False
 
@@ -126,11 +129,12 @@ def build_menu(ctx: DecisionContext, score: Score, costs: Costs, r_now: float, m
     menu: list[Candidate] = []
     if ctx.ask_available:
         gain = (1.0 - costs.p_noinfo) * saved
-        menu.append(Candidate("ask", gain - costs.ask, costs.ask, gain,
+        menu.append(Candidate("ask", gain - costs.ask, costs.ask, gain, p=1.0 - costs.p_noinfo,
                               question=build_question(score, ctx.proposed.name, ctx.proposed.arguments)))
     for tool, args in inspect_candidates(ctx, score, max_inspect):
         gain = costs.p_resolve_inspect * saved
-        menu.append(Candidate("inspect", gain - costs.inspect, costs.inspect, gain, tool=tool.name, args=args))
+        menu.append(Candidate("inspect", gain - costs.inspect, costs.inspect, gain, p=costs.p_resolve_inspect,
+                              tool=tool.name, args=args))
     return menu
 
 

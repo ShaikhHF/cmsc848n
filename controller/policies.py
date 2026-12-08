@@ -87,11 +87,18 @@ def _value_gate():
     return ValueGatePolicy(_scorer(), load_costs())
 
 
+def _value_gate_est():
+    from controller.value_gate_est import EstimatedValueGatePolicy
+
+    return EstimatedValueGatePolicy(_scorer(), load_costs())
+
+
 POLICIES: dict[str, Callable[[], object]] = {
     "always_act": AlwaysActPolicy,
     "always_abstain": AlwaysAbstainPolicy,
     "act_gate": _act_gate,
     "value_gate": _value_gate,
+    "value_gate_est": _value_gate_est,
 }
 
 

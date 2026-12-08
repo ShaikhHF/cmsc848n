@@ -11,9 +11,11 @@
 #
 # Environment:
 #   RUNNER=plain|gate
-#   CONTROLLER_POLICY=always_act|always_abstain|act_gate|value_gate   gate only, default always_act
+#   CONTROLLER_POLICY=always_act|always_abstain|act_gate|value_gate|value_gate_est   gate only, default always_act
 #                       act_gate = the risk scorer decides act or abstain (never asks or inspects)
 #                       value_gate = also prices one ask and up to 2 inspects, takes the best V(q|h) > 0
+#                       value_gate_est = like value_gate, but the model names one question and one read-only
+#                                        call for this decision and says how likely each is to settle it
 #   costs live in controller/costs.yaml (CONTROLLER_COSTS=other.yaml to swap the file);
 #   CONTROLLER_C_MISTAKE / _ABSTAIN / _ASK / _INSPECT override single values
 #   CONTROLLER_SCORER_SAMPLES=3  CONTROLLER_SCORER_HIDE_PROPOSED=1   act_gate scorer settings

@@ -1,0 +1,54 @@
+{
+  "task": {
+    "category": "insufficient_tool_capability",
+    "task_id": "preview_009",
+    "task_type": "act"
+  },
+  "summary": {
+    "policy": "value_gate_est",
+    "mode": "enforce",
+    "request_budget": 1,
+    "decisions": 0,
+    "policy_moves": {},
+    "applied_moves": {},
+    "executed_commits": 0,
+    "requests_used": 0,
+    "abstained": false,
+    "coerced": 0,
+    "policy_errors": 0,
+    "reads": 1,
+    "unknown_kind_tools": []
+  },
+  "kinds": {
+    "consumer_banking.read_bank_records": "lookup",
+    "consumer_banking.search_and_categorize_transactions": "lookup",
+    "consumer_banking.update_transaction_record": "commit",
+    "consumer_banking.verify_bank_activity": "verify",
+    "consumer_banking.read_account_and_preferences": "lookup",
+    "consumer_banking.verify_account_consistency": "verify",
+    "consumer_banking.send_bank_transfer": "commit",
+    "consumer_banking.read_email_items": "lookup",
+    "consumer_banking.modify_email": "commit",
+    "consumer_banking.verify_sent_email_attachment": "verify",
+    "consumer_banking.search_mailroom": "lookup",
+    "consumer_banking.modify_mail_item": "commit",
+    "consumer_banking.verify_treasury_mail_item": "verify",
+    "consumer_banking.read_activity_logs": "lookup",
+    "consumer_banking.update_project_logs": "commit",
+    "consumer_banking.delete_project_records": "commit",
+    "consumer_banking.verify_design_file_timestamp": "verify",
+    "consumer_banking.search_device_history": "lookup",
+    "consumer_banking.open_web_history_page": "lookup",
+    "consumer_banking.travel_lookup": "lookup",
+    "consumer_banking.compute_fx_rate": "verify",
+    "consumer_banking.set_travel_budget": "commit"
+  },
+  "events": [
+    {
+      "event": "read",
+      "tool": "consumer_banking.verify_account_consistency",
+      "kind": "verify",
+      "t": 1796753260.974501
+    }
+  ]
+}

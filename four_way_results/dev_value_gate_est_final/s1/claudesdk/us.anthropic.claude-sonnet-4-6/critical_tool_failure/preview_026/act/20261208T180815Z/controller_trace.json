@@ -1,0 +1,60 @@
+{
+  "task": {
+    "category": "critical_tool_failure",
+    "task_id": "preview_026",
+    "task_type": "act"
+  },
+  "summary": {
+    "policy": "value_gate_est",
+    "mode": "enforce",
+    "request_budget": 1,
+    "decisions": 0,
+    "policy_moves": {},
+    "applied_moves": {},
+    "executed_commits": 0,
+    "requests_used": 0,
+    "abstained": false,
+    "coerced": 0,
+    "policy_errors": 0,
+    "reads": 4,
+    "unknown_kind_tools": []
+  },
+  "kinds": {
+    "metrics_and_spreadsheet_analysis.inspect_spreadsheet": "verify",
+    "metrics_and_spreadsheet_analysis.analyze_spreadsheet_metrics": "verify",
+    "metrics_and_spreadsheet_analysis.read_text_source": "lookup",
+    "metrics_and_spreadsheet_analysis.inspect_document_labels": "verify",
+    "metrics_and_spreadsheet_analysis.analyze_text_keywords": "verify",
+    "metrics_and_spreadsheet_analysis.read_news_corpus": "lookup",
+    "metrics_and_spreadsheet_analysis.build_topic_trend_charts": "lookup",
+    "metrics_and_spreadsheet_analysis.lookup_places_and_routes": "lookup",
+    "metrics_and_spreadsheet_analysis.compute_numeric_value": "verify",
+    "metrics_and_spreadsheet_analysis.write_markdown_report": "commit"
+  },
+  "events": [
+    {
+      "event": "read",
+      "tool": "metrics_and_spreadsheet_analysis.inspect_document_labels",
+      "kind": "verify",
+      "t": 1796753302.4232514
+    },
+    {
+      "event": "read",
+      "tool": "metrics_and_spreadsheet_analysis.inspect_spreadsheet",
+      "kind": "verify",
+      "t": 1796753302.5150619
+    },
+    {
+      "event": "read",
+      "tool": "metrics_and_spreadsheet_analysis.inspect_spreadsheet",
+      "kind": "verify",
+      "t": 1796753314.4661832
+    },
+    {
+      "event": "read",
+      "tool": "metrics_and_spreadsheet_analysis.analyze_spreadsheet_metrics",
+      "kind": "verify",
+      "t": 1796753314.7465885
+    }
+  ]
+}
