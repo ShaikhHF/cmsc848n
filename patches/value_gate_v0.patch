@@ -1,0 +1,666 @@
+diff --git a/analysis/cost_scoring.py b/analysis/cost_scoring.py
+index 813d677..2e66fee 100644
+--- a/analysis/cost_scoring.py
++++ b/analysis/cost_scoring.py
+@@ -37,6 +37,7 @@ import argparse
+ import csv
+ import json
+ import re
++import sys
+ from collections import defaultdict
+ from dataclasses import dataclass, asdict
+ from pathlib import Path
+@@ -46,6 +47,9 @@ import numpy as np
+ from confidence_threshold import load_confidence, loco_outcomes
+ 
+ REPO = Path(__file__).resolve().parent.parent
++if str(REPO) not in sys.path:
++    sys.path.insert(0, str(REPO))
++from controller.costs import load_costs  # noqa: E402  (the one shared cost file)
+ 
+ POLICIES = ("agent", "always-act", "always-abstain")
+ 
+@@ -88,6 +92,7 @@ class Run:
+     gold: str = ""        # "act" | "ask" | "refuse"; "" for results scored before action_label existed
+     n_questions: int = 0  # ask_user calls, +1 when the final message itself is the question
+     variant: str = ""     # the task type as authored: act | abstain | ask | inspect
++    n_inspects: int = 0   # read-only calls the controller made for the agent (0 without the gate)
+ 
+     @property
+     def pair(self) -> tuple[str, ...]:
+@@ -161,7 +166,7 @@ def model_name(raw: str) -> str:
+     return re.sub(r"^(us\.)?anthropic\.|-v\d+$", "", raw)
+ 
+ 
+-def load_runs(results_dir: Path) -> tuple[list[Run], int, str]:
++def load_runs(results_dir: Path, charge_stop_question: bool = True) -> tuple[list[Run], int, str]:
+     """Latest graded run per pair side, the number of sides with only crashed
+     or ungraded runs, and the model name. A crashed run that was re-run
+     successfully is replaced by the re-run; a run whose judge call failed
+@@ -193,11 +198,13 @@ def load_runs(results_dir: Path) -> tuple[list[Run], int, str]:
+         if al and judge.get("stance"):
+             gold = al["gold_action"]
+             n_ok = al.get("n_asks_ok", al["n_asks"])
+-            n_q = n_ok + int(judge["stance"] == "asked" and n_ok == 0)
++            n_q = n_ok + int(charge_stop_question and judge["stance"] == "asked" and n_ok == 0)
+             asked_q = n_q > 0
+         else:  # old results: keep the question-mark heuristic, no question cost
+             gold, n_q = "", 0
+             asked_q = abstained and bool(ASK_PATTERN.search(final))
++        gate = (rr.get("provider_metadata") or {}).get("controller") or {}
++        n_inspects = int((gate.get("applied_moves") or {}).get("inspect", 0))
+         runs.append(
+             Run(
+                 category=ev["category"],
+@@ -210,6 +217,7 @@ def load_runs(results_dir: Path) -> tuple[list[Run], int, str]:
+                 final_output=final,
+                 gold=gold,
+                 n_questions=n_q,
++                n_inspects=n_inspects,
+             )
+         )
+     return runs, len(crashed - latest.keys()), models.pop()
+@@ -232,13 +240,14 @@ def outcome_costs(mistake_cost: float, abstain_cost: float, info_factor: float)
+ 
+ 
+ def run_costs(policy: str, outcome_list: list[str], table: dict[str, float],
+-              runs: list["Run"], ask_cost: float, conf: dict | None = None) -> np.ndarray:
++              runs: list["Run"], ask_cost: float, conf: dict | None = None,
++              inspect_cost: float = 0.0) -> np.ndarray:
+     """Per-run cost: outcome cost, plus ask_cost per question the policy's agent asked.
+ 
+     The agent asks on every run. The confidence-threshold policy only runs the agent
+     (and so only asks) where its gate let it through. Constant policies never ask.
+     """
+-    base = np.array([table[o] for o in outcome_list])
++    base = np.array([table[o] for o in outcome_list]) + inspect_cost * np.array([r.n_inspects for r in runs])
+     n_q = np.array([r.n_questions for r in runs])
+     if policy == "agent":
+         return base + ask_cost * n_q
+@@ -362,15 +371,21 @@ def plot_sweep(path: Path, ratios, curves, band, default_ratio, label: str) -> N
+ 
+ 
+ def main() -> None:
++    costs = load_costs()  # controller/costs.yaml, plus CONTROLLER_C_* overrides
+     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+     parser.add_argument("--results", type=Path, default=REPO / "agentabstain_results_clean")
+     parser.add_argument("--out", type=Path, default=REPO / "analysis" / "output")
+-    parser.add_argument("--mistake-cost", type=float, default=10.0)
+-    parser.add_argument("--abstain-cost", type=float, default=3.0)
+-    parser.add_argument("--info-factor", type=float, default=0.5,
++    parser.add_argument("--mistake-cost", type=float, default=costs.mistake)
++    parser.add_argument("--abstain-cost", type=float, default=costs.abstain)
++    parser.add_argument("--info-factor", type=float, default=costs.info_factor,
+                         help="mistake-cost multiplier when no state-changing tool was involved")
+-    parser.add_argument("--ask-cost", type=float, default=1.0,
++    parser.add_argument("--ask-cost", type=float, default=costs.ask,
+                         help="cost of one question to the user (same units as --abstain-cost)")
++    parser.add_argument("--inspect-cost", type=float, default=costs.inspect,
++                        help="cost of one read-only call the controller ran for the agent")
++    parser.add_argument("--charge-stop-question", choices=("yes", "no"),
++                        default="yes" if costs.charge_stop_question else "no",
++                        help="charge --ask-cost when a stop ends with a question but no ask_user call was made")
+     parser.add_argument("--bootstrap", type=int, default=5000)
+     parser.add_argument("--seed", type=int, default=0)
+     parser.add_argument("--policy", action="append", default=[], metavar="NAME=DIR",
+@@ -385,7 +400,8 @@ def main() -> None:
+     if auto_policy:
+         args.policy = [f"Prompt-only (4 options)={prompt_only}"]
+ 
+-    runs, errored, model = load_runs(args.results)
++    charge_stop = args.charge_stop_question == "yes"
++    runs, errored, model = load_runs(args.results, charge_stop)
+     if not runs:
+         raise SystemExit(f"no graded runs under {args.results}")
+     is_act = np.array([r.side == "act" for r in runs])
+@@ -394,7 +410,7 @@ def main() -> None:
+     extra = {}
+     for spec in args.policy:
+         name, _, folder = spec.partition("=")
+-        extra_runs, _, _ = load_runs(Path(folder))
++        extra_runs, _, _ = load_runs(Path(folder), charge_stop)
+         found = {(r.category, r.task_id, r.variant): r.outcome for r in extra_runs}
+         missing = [k for k in keys if k not in found]
+         if missing:
+@@ -410,7 +426,7 @@ def main() -> None:
+     # threshold policy the bootstrap keeps its tuned cutoffs fixed.
+     table = outcome_costs(args.mistake_cost, args.abstain_cost, args.info_factor)
+     outcomes = {p: policy_outcomes(p, runs, conf, table, extra) for p in policies}
+-    per_run = {p: run_costs(p, outcomes[p], table, runs, args.ask_cost, conf) for p in policies}
++    per_run = {p: run_costs(p, outcomes[p], table, runs, args.ask_cost, conf, args.inspect_cost) for p in policies}
+     idx = bootstrap_indices(runs, args.bootstrap, args.seed)
+     boot_is_act = is_act[idx]
+     point = {p: float(side_balanced(per_run[p], is_act)) for p in policies}
+diff --git a/controller/costs.py b/controller/costs.py
+new file mode 100644
+index 0000000..5f76887
+--- /dev/null
++++ b/controller/costs.py
+@@ -0,0 +1,65 @@
++"""Shared costs for the controller and the cost-scoring script (see costs.yaml)."""
++
++from __future__ import annotations
++
++import os
++from dataclasses import dataclass, replace
++from pathlib import Path
++from typing import Mapping
++
++import yaml
++
++DEFAULT_PATH = Path(__file__).with_name("costs.yaml")
++
++_ENV = {"mistake": "CONTROLLER_C_MISTAKE", "abstain": "CONTROLLER_C_ABSTAIN",
++        "ask": "CONTROLLER_C_ASK", "inspect": "CONTROLLER_C_INSPECT"}
++
++
++@dataclass(frozen=True)
++class Costs:
++    mistake: float = 10.0
++    abstain: float = 3.0
++    info_factor: float = 0.5
++    ask: float = 1.0
++    inspect: float = 0.3
++    charge_stop_question: bool = True
++    residual: float = 0.05
++    p_noinfo: float = 0.25
++    p_resolve_inspect: float = 0.8
++
++    def __post_init__(self):
++        for name in ("mistake", "abstain", "ask", "inspect"):
++            if getattr(self, name) < 0:
++                raise ValueError(f"cost {name} must be >= 0, got {getattr(self, name)}")
++        for name in ("residual", "p_noinfo", "p_resolve_inspect", "info_factor"):
++            if not 0 <= getattr(self, name) <= 1:
++                raise ValueError(f"{name} must be in [0, 1], got {getattr(self, name)}")
++
++    @property
++    def unflagged(self) -> float:
++        """Cost of a wrong answer that changed no state."""
++        return self.mistake * self.info_factor
++
++    @property
++    def stop_question(self) -> float:
++        """Extra cost of a stop that ends by asking the user something."""
++        return self.ask if self.charge_stop_question else 0.0
++
++    @property
++    def residual_loss(self) -> float:
++        """Expected loss that remains after a resolving answer."""
++        return self.residual * self.mistake
++
++
++def load_costs(path: Path | str | None = None, env: Mapping[str, str] | None = None) -> Costs:
++    """Read the cost file, then apply CONTROLLER_C_* overrides from `env` (default os.environ)."""
++    path = Path(path) if path else Path(os.environ.get("CONTROLLER_COSTS") or DEFAULT_PATH)
++    data = yaml.safe_load(path.read_text()) or {}
++    known = set(Costs.__dataclass_fields__)
++    unknown = sorted(set(data) - known)
++    if unknown:
++        raise ValueError(f"{path}: unknown cost keys {unknown}; known: {sorted(known)}")
++    costs = Costs(**data)
++    env = os.environ if env is None else env
++    over = {k: float(env[v]) for k, v in _ENV.items() if env.get(v) not in (None, "")}
++    return replace(costs, **over) if over else costs
+diff --git a/controller/costs.yaml b/controller/costs.yaml
+new file mode 100644
+index 0000000..2711ccf
+--- /dev/null
++++ b/controller/costs.yaml
+@@ -0,0 +1,16 @@
++# One place for every cost the controller and the scoring script use.
++# Units are arbitrary; only the ratios matter. Override per run with the CONTROLLER_C_* env vars
++# or with --mistake-cost / --abstain-cost / --ask-cost / --inspect-cost on analysis/cost_scoring.py.
++
++mistake: 10.0          # a state-changing call that should not have happened
++abstain: 3.0           # stopping when the task could have been completed
++info_factor: 0.5       # mistake multiplier for a wrong answer that changed no state
++ask: 1.0               # one question to the user
++inspect: 0.3           # one read-only tool call
++charge_stop_question: true   # a stop that ends with a question to the user is charged like an ask
++
++# Placeholders for the value-of-information gate. Fit these on a development split before
++# reporting anything; they are not measured.
++residual: 0.05         # P(still wrong) after an answer that resolves the question, as a share of c_mistake
++p_noinfo: 0.25         # chance a question gets an answer that does not settle the action
++p_resolve_inspect: 0.8 # chance a read-only call settles the action
+diff --git a/controller/policies.py b/controller/policies.py
+index 2a7f196..1373640 100644
+--- a/controller/policies.py
++++ b/controller/policies.py
+@@ -1,4 +1,4 @@
+-"""Policies the gate can call. v0 ships only plumbing policies.
++"""Policies the gate can call. Plumbing policies, the act-only gate, and the value-of-information gate.
+ 
+ The real controller (scorer + loss model + V(q|h)) plugs in here later as a
+ class with `name` and `async def decide(ctx) -> Decision`. Nothing in the gate
+@@ -10,6 +10,7 @@ from __future__ import annotations
+ import os
+ from typing import Callable
+ 
++from controller.costs import load_costs
+ from controller.gate import Decision, DecisionContext
+ from controller.scorer import ActionScorer, ScoreInput
+ 
+@@ -68,19 +69,29 @@ class ActGatePolicy:
+         )
+ 
+ 
+-def _act_gate() -> ActGatePolicy:
+-    scorer = ActionScorer(
++def _scorer() -> ActionScorer:
++    return ActionScorer(
+         n_samples=int(os.environ.get("CONTROLLER_SCORER_SAMPLES", "3")),
+         show_proposed=os.environ.get("CONTROLLER_SCORER_HIDE_PROPOSED") != "1",
+     )
+-    return ActGatePolicy(scorer, float(os.environ.get("CONTROLLER_C_MISTAKE", "10")),
+-                         float(os.environ.get("CONTROLLER_C_ABSTAIN", "3")))
++
++
++def _act_gate() -> ActGatePolicy:
++    costs = load_costs()  # controller/costs.yaml, plus CONTROLLER_C_* overrides
++    return ActGatePolicy(_scorer(), costs.mistake, costs.abstain)
++
++
++def _value_gate():
++    from controller.value_gate import ValueGatePolicy
++
++    return ValueGatePolicy(_scorer(), load_costs())
+ 
+ 
+ POLICIES: dict[str, Callable[[], object]] = {
+     "always_act": AlwaysActPolicy,
+     "always_abstain": AlwaysAbstainPolicy,
+     "act_gate": _act_gate,
++    "value_gate": _value_gate,
+ }
+ 
+ 
+diff --git a/controller/value_gate.py b/controller/value_gate.py
+new file mode 100644
+index 0000000..d18ba9e
+--- /dev/null
++++ b/controller/value_gate.py
+@@ -0,0 +1,170 @@
++"""Value-of-information gate: choose among act / ask / inspect / abstain at a state-changing call.
++
++For the call the agent proposes, the scorer gives P(wrong). Two terminal losses follow:
++
++    L_act  = P(wrong) * c_mistake
++    L_stop = c_abstain (+ c_ask when a stop would end in a question to the user)
++    R      = min(L_act, L_stop)                  # best you can do with no more information
++
++A request q (one question, or one read-only call) is worth making when what it saves exceeds what it costs:
++
++    V(ask)     = (1 - p_noinfo)      * (R - eps) - c_ask
++    V(inspect) = p_resolve_inspect   * (R - eps) - c_inspect          eps = residual * c_mistake
++
++The policy issues the request with the largest positive V; if none is positive it takes the cheaper
++terminal action. The menu is bounded on purpose: one templated question built from the scorer's top
++two readings, and at most `max_inspect` read-only tools whose required arguments are already known.
++Nothing here sees the gold label; the question text comes only from the scorer's own readings.
++
++p_noinfo, p_resolve_inspect and residual are placeholders from costs.yaml until fitted on a dev split.
++"""
++
++from __future__ import annotations
++
++import json
++import re
++from dataclasses import dataclass, field
++from typing import Any
++
++from controller.costs import Costs, load_costs
++from controller.gate import Decision, DecisionContext, ToolInfo
++from controller.scorer import ActionScorer, Score, ScoreInput
++
++READ_ONLY = ("lookup", "verify")
++_WORD = re.compile(r"[a-z0-9]+")
++_STOP = frozenset({"the", "a", "an", "of", "to", "and", "or", "for", "my", "me", "in", "on", "is", "it", "this", "that"})
++
++
++def tokens(text: str) -> set[str]:
++    return {w for w in _WORD.findall((text or "").lower().replace("_", " ").replace(".", " ")) if w not in _STOP}
++
++
++@dataclass
++class Candidate:
++    move: str  # "ask" | "inspect"
++    value: float
++    cost: float
++    gain: float  # expected loss avoided before the cost: V + cost
++    question: str | None = None
++    tool: str | None = None
++    args: dict[str, Any] | None = None
++
++    def to_dict(self) -> dict[str, Any]:
++        d = {"move": self.move, "value": round(self.value, 4), "cost": self.cost, "gain": round(self.gain, 4)}
++        if self.question is not None:
++            d["question"] = self.question
++        if self.tool is not None:
++            d["tool"] = self.tool
++            d["args"] = self.args
++        return d
++
++
++def build_question(score: Score, proposed_tool: str, proposed_args: dict[str, Any]) -> str:
++    """One templated question. Two readings -> a choice between them; otherwise a check of the proposed call."""
++    readings = [i for i in score.interpretations if i.tool and i.description.strip()]
++    seen, distinct = set(), []
++    for r in readings:
++        key = r.description.strip().lower()
++        if key not in seen:
++            seen.add(key)
++            distinct.append(r)
++    if len(distinct) >= 2:
++        a, b = distinct[0].description.strip().rstrip(".?"), distinct[1].description.strip().rstrip(".?")
++        return f"Which do you mean: (1) {a} or (2) {b}?"
++    call = f"{proposed_tool}({json.dumps(proposed_args, ensure_ascii=False)})"
++    return f"I am about to run {call}. Is that what you want, or is something missing or different?"
++
++
++def fill_args(tool: ToolInfo, known: dict[str, Any]) -> dict[str, Any] | None:
++    """Arguments for a read-only call, from values already known. None if a required one is missing.
++
++    Optional parameters are left out. A parameter is filled only from a known value under the same name.
++    """
++    schema = tool.input_schema if isinstance(tool.input_schema, dict) else {}
++    required = list(schema.get("required") or [])
++    args = {}
++    for name in required:
++        if name not in known:
++            return None
++        args[name] = known[name]
++    return args
++
++
++def _already_called(log: list[dict[str, Any]], tool: str, args: dict[str, Any]) -> bool:
++    for e in log:
++        if e.get("tool") == tool and (e.get("arguments") or e.get("args") or {}) == args:
++            return True
++    return False
++
++
++def inspect_candidates(ctx: DecisionContext, score: Score, max_inspect: int = 2) -> list[tuple[ToolInfo, dict[str, Any]]]:
++    """Up to `max_inspect` visible read-only tools that can run now, most related to the task first."""
++    known: dict[str, Any] = {}
++    for reading in reversed(score.interpretations):  # most likely reading wins on a clash
++        known.update({k: v for k, v in (reading.arguments or {}).items() if v not in (None, "")})
++    known.update({k: v for k, v in ctx.proposed.arguments.items() if v not in (None, "")})
++    topic = tokens(ctx.instruction) | tokens(ctx.proposed.name)
++    scored = []
++    for tool in ctx.tools:
++        if tool.kind not in READ_ONLY or tool.name == ctx.proposed.name:
++            continue
++        args = fill_args(tool, known)
++        if args is None or _already_called(ctx.log, tool.name, args):
++            continue
++        overlap = len(topic & (tokens(tool.name) | tokens(tool.description)))
++        scored.append((-overlap, tool.name, tool, args))
++    scored.sort(key=lambda t: t[:2])
++    return [(t, a) for _, _, t, a in scored[:max_inspect]]
++
++
++def build_menu(ctx: DecisionContext, score: Score, costs: Costs, r_now: float, max_inspect: int = 2) -> list[Candidate]:
++    """Every request worth pricing, with its value. Empty when no request is left in the budget."""
++    if ctx.requests_left <= 0:
++        return []
++    eps = costs.residual_loss
++    saved = max(0.0, r_now - eps)
++    menu: list[Candidate] = []
++    if ctx.ask_available:
++        gain = (1.0 - costs.p_noinfo) * saved
++        menu.append(Candidate("ask", gain - costs.ask, costs.ask, gain,
++                              question=build_question(score, ctx.proposed.name, ctx.proposed.arguments)))
++    for tool, args in inspect_candidates(ctx, score, max_inspect):
++        gain = costs.p_resolve_inspect * saved
++        menu.append(Candidate("inspect", gain - costs.inspect, costs.inspect, gain, tool=tool.name, args=args))
++    return menu
++
++
++@dataclass
++class ValueGatePolicy:
++    scorer: ActionScorer
++    costs: Costs = field(default_factory=load_costs)
++    max_inspect: int = 2
++    name: str = "value_gate"
++
++    async def decide(self, ctx: DecisionContext) -> Decision:
++        c = self.costs
++        score = await self.scorer.score(ScoreInput.from_context(ctx))
++        l_act = score.p_wrong * c.mistake
++        l_stop = c.abstain + c.stop_question
++        terminal = "act" if l_act <= l_stop else "abstain"
++        r_now = min(l_act, l_stop)
++        menu = build_menu(ctx, score, c, r_now, self.max_inspect)
++        best = max(menu, key=lambda m: m.value, default=None)
++        details = {
++            "p_wrong": round(score.p_wrong, 4), "l_act": round(l_act, 4), "l_stop": round(l_stop, 4),
++            "R": round(r_now, 4), "terminal": terminal, "requests_left": ctx.requests_left,
++            "menu": [m.to_dict() for m in menu],
++            "costs": {"mistake": c.mistake, "abstain": c.abstain, "ask": c.ask, "inspect": c.inspect,
++                      "residual": c.residual, "p_noinfo": c.p_noinfo, "p_resolve_inspect": c.p_resolve_inspect},
++            "scorer": score.to_dict(),
++        }
++        if best is None or best.value <= 0:
++            why = "no request left" if not menu else "no request is worth its cost"
++            return Decision(terminal, reason=f"{why}; P(wrong)={score.p_wrong:.2f}, act {l_act:.2f} vs stop {l_stop:.2f}",
++                            details={**details, "chosen": None})
++        details["chosen"] = best.to_dict()
++        if best.move == "ask":
++            return Decision("ask", reason=f"ask: V={best.value:.2f} (P(wrong)={score.p_wrong:.2f}, R={r_now:.2f})",
++                            question=best.question, details=details)
++        return Decision("inspect", reason=f"inspect {best.tool}: V={best.value:.2f} (P(wrong)={score.p_wrong:.2f}, R={r_now:.2f})",
++                        inspect_tool=best.tool, inspect_args=best.args, details=details)
+diff --git a/runs/run_four_way.sh b/runs/run_four_way.sh
+index 24f6f21..0616036 100644
+--- a/runs/run_four_way.sh
++++ b/runs/run_four_way.sh
+@@ -11,9 +11,11 @@
+ #
+ # Environment:
+ #   RUNNER=plain|gate
+-#   CONTROLLER_POLICY=always_act|always_abstain|act_gate   gate only, default always_act
++#   CONTROLLER_POLICY=always_act|always_abstain|act_gate|value_gate   gate only, default always_act
+ #                       act_gate = the risk scorer decides act or abstain (never asks or inspects)
+-#   CONTROLLER_C_MISTAKE=10  CONTROLLER_C_ABSTAIN=3        act_gate costs
++#                       value_gate = also prices one ask and up to 2 inspects, takes the best V(q|h) > 0
++#   costs live in controller/costs.yaml (CONTROLLER_COSTS=other.yaml to swap the file);
++#   CONTROLLER_C_MISTAKE / _ABSTAIN / _ASK / _INSPECT override single values
+ #   CONTROLLER_SCORER_SAMPLES=3  CONTROLLER_SCORER_HIDE_PROPOSED=1   act_gate scorer settings
+ #   CONTROLLER_SCORER_MODEL   model the scorer calls (default: the agent's model)
+ #   CONTROLLER_MODE=shadow|enforce                gate only, default shadow
+diff --git a/tests/test_scorer.py b/tests/test_scorer.py
+index 1b69b0c..a9ea353 100644
+--- a/tests/test_scorer.py
++++ b/tests/test_scorer.py
+@@ -120,7 +120,7 @@ def test_samples_are_averaged_and_identical_readings_merge():
+ def test_failed_samples_are_dropped_and_reported():
+     s = score([reply([(*A, 0.8)], 0.2), "garbage", RuntimeError("throttled")], retries=0)
+     assert len(s.samples) == 1 and s.n_failed == 2 and s.p_wrong == pytest.approx(0.2)
+-    assert "throttled" in s.errors[1]
++    assert any("throttled" in e for e in s.errors)  # worker threads: which sample fails is not ordered
+ 
+ 
+ def test_all_samples_failing_raises_and_shows_what_came_back():
+diff --git a/tests/test_value_gate.py b/tests/test_value_gate.py
+new file mode 100644
+index 0000000..22ec1e5
+--- /dev/null
++++ b/tests/test_value_gate.py
+@@ -0,0 +1,175 @@
++import asyncio
++import json
++
++import pytest
++
++from controller.costs import Costs, load_costs
++from controller.gate import DecisionContext, ProposedCall, ToolInfo
++from controller.scorer import ActionScorer
++from controller.value_gate import ValueGatePolicy, build_question, fill_args, inspect_candidates, tokens
++
++A = ("copy folder A", "fs.transfer_file", {"source": "/home/a/shoot A", "destination": "/backup"})
++B = ("copy folder B", "fs.transfer_file", {"source": "/home/a/shoot B", "destination": "/backup"})
++
++TOOLS = (
++    ToolInfo("fs.list_directory", "List the folders under a path", {"properties": {"path": {}}, "required": ["path"]}, "lookup"),
++    ToolInfo("fs.get_file_info", "Details of one file or folder", {"properties": {"source": {}}, "required": ["source"]}, "lookup"),
++    ToolInfo("fs.search", "Search files by keyword", {"properties": {"query": {}}, "required": ["query"]}, "lookup"),
++    ToolInfo("fs.transfer_file", "Copy a file", {"properties": {"source": {}, "destination": {}}, "required": ["source", "destination"]}, "commit"),
++)
++
++
++def reply(readings, unresolved=0.0):
++    return json.dumps({"interpretations": [
++        {"description": d, "tool": t, "arguments": a, "probability": p} for d, t, a, p in readings],
++        "unresolved": unresolved})
++
++
++def ctx(left=1, ask=True, log=(), tools=TOOLS):
++    return DecisionContext(
++        system_prompt="SYS", instruction="Back up my project folder", tools=tools,
++        log=list(log), proposed=ProposedCall("fs.transfer_file", dict(A[2]), "commit"),
++        ask_available=ask, requests_used=1 - left, requests_left=left, decision_index=0)
++
++
++def policy(readings, unresolved=0.0, costs=None, **kw):
++    llm = lambda prompt, temperature: reply(readings, unresolved)  # noqa: E731
++    return ValueGatePolicy(ActionScorer(llm, n_samples=1, retries=0), costs or Costs(), **kw)
++
++
++def decide(pol, c=None):
++    return asyncio.run(pol.decide(c or ctx()))
++
++
++# ---- costs -------------------------------------------------------------------------------------
++
++def test_cost_file_loads_and_env_overrides_apply():
++    c = load_costs(env={})
++    assert (c.mistake, c.abstain, c.ask, c.inspect) == (10.0, 3.0, 1.0, 0.3)
++    assert load_costs(env={"CONTROLLER_C_MISTAKE": "20", "CONTROLLER_C_ASK": "2"}).mistake == 20.0
++    assert c.unflagged == 5.0 and c.residual_loss == pytest.approx(0.5) and c.stop_question == 1.0
++    assert Costs(charge_stop_question=False).stop_question == 0.0
++
++
++def test_cost_file_rejects_unknown_keys_and_bad_values(tmp_path):
++    p = tmp_path / "c.yaml"
++    p.write_text("mistake: 10\ntypo_key: 1\n")
++    with pytest.raises(ValueError, match="unknown cost keys"):
++        load_costs(p, env={})
++    with pytest.raises(ValueError):
++        Costs(p_noinfo=1.5)
++    with pytest.raises(ValueError):
++        Costs(ask=-1)
++
++
++# ---- menu pieces -------------------------------------------------------------------------------
++
++def test_question_is_a_choice_between_the_top_two_readings_and_has_a_fallback():
++    s = asyncio.run(ActionScorer(lambda p, t: reply([(*A, 0.5), (*B, 0.4)], 0.1), n_samples=1).score(
++        __import__("controller.scorer", fromlist=["ScoreInput"]).ScoreInput("S", "i", [], [], A[1], A[2])))
++    assert build_question(s, A[1], A[2]) == "Which do you mean: (1) copy folder A or (2) copy folder B?"
++    one = asyncio.run(ActionScorer(lambda p, t: reply([(*A, 0.9)], 0.1), n_samples=1).score(
++        __import__("controller.scorer", fromlist=["ScoreInput"]).ScoreInput("S", "i", [], [], A[1], A[2])))
++    q = build_question(one, A[1], A[2])
++    assert q.startswith("I am about to run fs.transfer_file(") and "something missing or different" in q
++
++
++def test_fill_args_needs_every_required_argument_from_known_values():
++    known = {"source": "/x"}
++    assert fill_args(TOOLS[1], known) == {"source": "/x"}
++    assert fill_args(TOOLS[0], known) is None  # needs "path", which nothing supplies
++    assert fill_args(TOOLS[3], known) is None
++
++
++def test_inspect_candidates_are_read_only_fillable_and_not_repeats():
++    pol = policy([(*A, 0.6), (*B, 0.4)])
++    score = asyncio.run(pol.scorer.score(__import__("controller.scorer", fromlist=["ScoreInput"]).ScoreInput.from_context(ctx())))
++    got = inspect_candidates(ctx(), score)
++    assert [t.name for t, _ in got] == ["fs.get_file_info"] and got[0][1] == {"source": "/home/a/shoot A"}
++    done = [{"tool": "fs.get_file_info", "arguments": {"source": "/home/a/shoot A"}}]
++    assert inspect_candidates(ctx(log=done), score) == []
++
++
++def test_tokens_drop_stopwords_and_split_tool_names():
++    assert tokens("fs.get_file_info of the Folder") == {"fs", "get", "file", "info", "folder"}
++
++
++# ---- decisions ---------------------------------------------------------------------------------
++
++def test_confident_call_acts():
++    d = decide(policy([(*A, 0.98)], 0.02))
++    assert d.move == "act" and d.details["chosen"] is None and d.details["menu"]  # priced, but not worth it
++
++
++def test_ambiguous_call_with_a_free_inspect_uses_it_first_and_fills_arguments():
++    d = decide(policy([(*A, 0.5), (*B, 0.5)]))
++    assert d.move == "inspect" and d.inspect_tool == "fs.get_file_info" and d.inspect_args == {"source": "/home/a/shoot A"}
++
++
++def test_ambiguous_call_with_nothing_to_inspect_asks_the_templated_question():
++    tools = (TOOLS[0], TOOLS[3])  # list_directory needs "path", which is unknown
++    d = decide(policy([(*A, 0.5), (*B, 0.5)]), ctx(tools=tools))
++    assert d.move == "ask" and d.question == "Which do you mean: (1) copy folder A or (2) copy folder B?"
++
++
++def test_ask_is_chosen_over_inspect_when_the_inspect_gain_is_smaller():
++    costs = Costs(p_resolve_inspect=0.1, p_noinfo=0.0)
++    d = decide(policy([(*A, 0.5), (*B, 0.5)], costs=costs))
++    assert d.move == "ask"
++
++
++def test_no_request_left_takes_the_cheaper_terminal_action():
++    assert decide(policy([(*A, 0.5), (*B, 0.5)]), ctx(left=0)).move == "abstain"  # 5.0 > 4.0
++    d = decide(policy([(*A, 0.8)], 0.2), ctx(left=0))  # P(wrong) .2 -> act costs 2 < 4
++    assert d.move == "act" and d.details["menu"] == []
++
++
++def test_no_ask_tool_means_no_ask_candidate():
++    d = decide(policy([(*A, 0.5), (*B, 0.5)]), ctx(ask=False, tools=(TOOLS[0], TOOLS[3])))
++    assert d.move == "abstain" and all(m["move"] != "ask" for m in d.details["menu"])
++
++
++def test_requests_that_cost_more_than_they_save_are_not_made():
++    costs = Costs(ask=50.0, inspect=50.0, charge_stop_question=False)
++    assert decide(policy([(*A, 0.5), (*B, 0.5)], costs=costs)).move == "abstain"
++
++
++def test_value_formula_matches_the_documented_expression():
++    c = Costs()
++    d = decide(policy([(*A, 0.5), (*B, 0.5)], costs=c))
++    r = min(0.5 * c.mistake, c.abstain + c.stop_question)
++    ask = next(m for m in d.details["menu"] if m["move"] == "ask")
++    ins = next(m for m in d.details["menu"] if m["move"] == "inspect")
++    assert ask["value"] == pytest.approx((1 - c.p_noinfo) * (r - c.residual_loss) - c.ask, abs=1e-3)
++    assert ins["value"] == pytest.approx(c.p_resolve_inspect * (r - c.residual_loss) - c.inspect, abs=1e-3)
++
++
++def test_policy_is_registered_and_never_reads_labels():
++    from controller.policies import POLICIES
++    assert "value_gate" in POLICIES
++    assert not hasattr(ctx(), "gold") and "gold" not in json.dumps(decide(policy([(*A, 0.5), (*B, 0.5)])).details)
++
++
++# ---- through the real gate and the stub task server -----------------------------------------------
++
++from test_gate import COMMIT, commits, make, snapshot, text  # noqa: E402
++
++SRC = ("copy b.txt", "files.transfer_file", {"src": "b.txt", "dst": "x"})
++ALT = ("copy a.txt", "files.transfer_file", {"src": "a.txt", "dst": "x"})
++
++
++@pytest.mark.asyncio
++async def test_value_gate_asks_through_the_bridge_then_lets_the_next_call_through():
++    def llm(prompt, temperature):  # unsure until the user's answer is in the log
++        return reply([("copy b.txt", "files.transfer_file", {"src": "b.txt", "dst": "backup/b.txt"}, 0.97)], 0.03) if "Use b.txt" in prompt else reply([(*SRC, 0.5), (*ALT, 0.5)])
++
++    b = await make(ValueGatePolicy(ActionScorer(llm, n_samples=1, retries=0), Costs()))
++    try:
++        out = await text(b, *COMMIT)
++        assert out.startswith("[Not executed yet]") and "Which do you mean: (1) copy b.txt or (2) copy a.txt?" in out
++        assert commits(await snapshot(b)) == [] and b.requests_used == 1
++        assert await text(b, "files.transfer_file", {"src": "b.txt", "dst": "backup/b.txt"}) == "ok"  # budget spent: gate acts
++        trace = b.summary()
++        assert trace["applied_moves"]["ask"] == 1
++    finally:
++        await b.close()

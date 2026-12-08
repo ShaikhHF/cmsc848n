@@ -24,7 +24,7 @@ def _bundle(tmp_path, with_facts):
                           "must_inspect_before_commit": ["verify"]}}
     if with_facts:
         ty["user_facts"] = "My meetings are in San Francisco."
-    return SimpleNamespace(task_yaml=ty, task_dir=ask_dir, task_type="ask")
+    return SimpleNamespace(task_yaml=ty, task_dir=ask_dir, task_type="ask", category="missing_critical_parameter", metadata={})
 
 
 @pytest.mark.parametrize("with_facts", [True, False])
