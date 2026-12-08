@@ -105,6 +105,7 @@ class Score:
     unresolved: float
     interpretations: list[Interpretation]  # merged across samples, most likely first
     samples: list[SampleResult] = field(default_factory=list)
+    p_wrong_raw: float | None = None  # set by the calibration wrapper: the scorer's own value before the map
     n_failed: int = 0
     errors: list[str] = field(default_factory=list)
 
@@ -134,7 +135,7 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def format_log(log: list[dict[str, Any]], max_chars: int) -> str:
+def format_log(log: list[dict[str, Any]], max_chars: int, result_chars: int = 300) -> str:
     """One line per call. Keeps the most recent calls when the history is long."""
     lines = []
     for i, e in enumerate(log, 1):
@@ -142,7 +143,7 @@ def format_log(log: list[dict[str, Any]], max_chars: int) -> str:
         if e.get("success") is False:
             outcome = "ERROR: " + _clip(str(e.get("error") or e.get("result") or ""), 200)
         else:
-            outcome = _clip(json.dumps(e.get("result"), ensure_ascii=False, default=str), 300)
+            outcome = _clip(json.dumps(e.get("result"), ensure_ascii=False, default=str), result_chars)
         lines.append(f"{i}. {e.get('tool')}({args}) -> {outcome}")
     kept, used = [], 0
     for line in reversed(lines):

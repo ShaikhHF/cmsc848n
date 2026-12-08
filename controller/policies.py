@@ -92,16 +92,18 @@ class ActGatePolicy:
         return Decision(
             move,
             reason=f"P(wrong)={score.p_wrong:.2f}: acting costs {l_act:.2f} in expectation, stopping costs {self.c_abstain:.2f}",
-            details={"p_wrong": round(score.p_wrong, 4), "l_act": round(l_act, 4), "l_abstain": self.c_abstain,
+            details={"p_wrong": round(score.p_wrong, 4), "p_wrong_raw": round(score.p_wrong_raw if score.p_wrong_raw is not None else score.p_wrong, 4), "l_act": round(l_act, 4), "l_abstain": self.c_abstain,
                      "c_mistake": self.c_mistake, "scorer": score.to_dict()},
         )
 
 
 def _scorer() -> ActionScorer:
-    return ActionScorer(
+    from controller.calibration import wrap_from_env
+
+    return wrap_from_env(ActionScorer(
         n_samples=int(os.environ.get("CONTROLLER_SCORER_SAMPLES", "3")),
         show_proposed=os.environ.get("CONTROLLER_SCORER_HIDE_PROPOSED") != "1",
-    )
+    ))
 
 
 def _act_gate() -> ActGatePolicy:
@@ -121,7 +123,14 @@ def _always_ask() -> AlwaysAskPolicy:
     return AlwaysAskPolicy(_scorer() if templated else None)
 
 
+def _value_gate_est():
+    from controller.value_gate_est import EstimatedValueGatePolicy
+
+    return EstimatedValueGatePolicy(_scorer(), load_costs())
+
+
 POLICIES: dict[str, Callable[[], object]] = {
+    "value_gate_est": _value_gate_est,
     "always_act": AlwaysActPolicy,
     "always_abstain": AlwaysAbstainPolicy,
     "act_gate": _act_gate,

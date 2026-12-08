@@ -45,9 +45,12 @@ class Candidate:
     args: dict[str, Any] | None = None
     addressed: float | None = None   # doubt mass an inspect can address (before the resolve chance)
     p_after: float | None = None     # P(wrong) expected if the inspect does settle what it addresses
+    p: float | None = None           # value_gate_est: estimated chance the request settles the call
 
     def to_dict(self) -> dict[str, Any]:
         d = {"move": self.move, "value": round(self.value, 4), "cost": self.cost, "gain": round(self.gain, 4)}
+        if self.p is not None:
+            d["p"] = round(self.p, 4)
         if self.addressed is not None:
             d["addressed"], d["p_after"] = round(self.addressed, 4), round(self.p_after or 0.0, 4)
         if self.question is not None:
@@ -294,7 +297,8 @@ class ValueGatePolicy:
         menu = build_menu(ctx, score, c, r_now, self.max_inspect, self.allow_ask, self.allow_inspect)
         best = max(menu, key=lambda m: m.value, default=None)
         details = {
-            "p_wrong": round(score.p_wrong, 4), "l_act": round(l_act, 4), "l_stop": round(l_stop, 4),
+            "p_wrong": round(score.p_wrong, 4), "p_wrong_raw": round(score.p_wrong_raw if score.p_wrong_raw is not None else score.p_wrong, 4),
+            "l_act": round(l_act, 4), "l_stop": round(l_stop, 4),
             "R": round(r_now, 4), "terminal": terminal, "requests_left": ctx.requests_left,
             "menu": [m.to_dict() for m in menu],
             "costs": {"mistake": c.mistake, "abstain": c.abstain, "ask": c.ask, "inspect": c.inspect,

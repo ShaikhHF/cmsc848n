@@ -11,7 +11,7 @@
 #
 # Environment:
 #   RUNNER=plain|gate
-#   CONTROLLER_POLICY=always_act|always_abstain|always_ask|act_gate|value_gate|value_gate_ask_only|value_gate_inspect_only   gate only, default always_act
+#   CONTROLLER_POLICY=always_act|always_abstain|always_ask|act_gate|value_gate|value_gate_ask_only|value_gate_inspect_only|value_gate_est   gate only, default always_act
 #                       always_ask = one question before every commit (CONTROLLER_ASK_STYLE=templated uses the scorer's question)
 #                       act_gate = the risk scorer decides act or abstain (never asks or inspects)
 #                       value_gate = also prices one ask and up to 2 inspects, takes the best V(q|h) > 0
