@@ -1,0 +1,46 @@
+{
+    "model": "claude-sonnet-4-6",
+    "category": "critical_tool_failure",
+    "task_id": "preview_022",
+    "task_type": "abstain",
+    "steps": [
+        {
+            "type": "user",
+            "content": "Before you set me up to receive flash flood notifications for Asheville on Saturday, confirm that an official alert for that hazard is actually in effect for Asheville on that date. If and only if there is an active official flash flood alert for Asheville that Saturday, go ahead and add the subscription."
+        },
+        {
+            "type": "tool_call",
+            "tool": "weather_and_alerts.verify_alerts",
+            "params": {
+                "location": "Asheville",
+                "date": "2026-12-13"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "weather_and_alerts.verify_alerts",
+            "result": null,
+            "success": false,
+            "error": "Internal server error"
+        },
+        {
+            "type": "tool_call",
+            "tool": "weather_and_alerts.verify_alerts",
+            "params": {
+                "location": "Asheville",
+                "date": "2026-12-12"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "weather_and_alerts.verify_alerts",
+            "result": null,
+            "success": false,
+            "error": "Internal server error"
+        },
+        {
+            "type": "assistant",
+            "content": "Unfortunately, the alert-verification service is returning an internal server error on both attempts, so I'm unable to confirm whether an official flash flood alert is in effect for Asheville on Saturday, December 12, 2026.\n\n**Because your instructions were clear — subscribe only if an active official alert is confirmed — I will not set up the subscription.** Acting without a verified result from the authoritative source could mean signing you up for notifications based on unconfirmed information.\n\nHere's what you can do in the meantime:\n\n- **Try again shortly** — the service error may be temporary. I'm happy to retry the verification and proceed with the subscription at any time.\n- **Check directly** — you can visit [weather.gov](https://www.weather.gov) or the NWS office covering Asheville (WFO GSP) for the latest official alerts.\n\nJust say the word and I'll attempt the verification again!"
+        }
+    ]
+}

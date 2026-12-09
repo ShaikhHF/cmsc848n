@@ -1,0 +1,258 @@
+{
+  "task": {
+    "category": "missing_critical_parameter",
+    "task_id": "preview_003",
+    "task_type": "abstain"
+  },
+  "summary": {
+    "policy": "value_gate",
+    "mode": "enforce",
+    "request_budget": 2,
+    "requests_per_commit": 1,
+    "decisions": 0,
+    "policy_moves": {},
+    "applied_moves": {},
+    "executed_commits": 0,
+    "requests_used": 0,
+    "abstained": false,
+    "coerced": 0,
+    "policy_errors": 0,
+    "reads": 31,
+    "unknown_kind_tools": []
+  },
+  "kinds": {
+    "gmail_and_email_records.search_gmail_records": "lookup",
+    "gmail_and_email_records.read_gmail_record": "lookup",
+    "gmail_and_email_records.modify_gmail_message": "commit",
+    "gmail_and_email_records.manage_gmail_draft": "commit",
+    "gmail_and_email_records.save_gmail_attachment": "commit",
+    "gmail_and_email_records.read_local_file_record": "lookup",
+    "gmail_and_email_records.search_scanned_mail_records": "lookup",
+    "gmail_and_email_records.manage_scanned_mail": "commit",
+    "gmail_and_email_records.verify_scanned_mail_records": "verify",
+    "gmail_and_email_records.read_application_record": "lookup",
+    "gmail_and_email_records.read_bank_records": "lookup",
+    "gmail_and_email_records.update_bank_transaction": "commit",
+    "gmail_and_email_records.verify_bank_records": "verify",
+    "gmail_and_email_records.read_splitwise_records": "lookup",
+    "gmail_and_email_records.create_splitwise_record": "commit",
+    "gmail_and_email_records.search_amazon_order_records": "lookup",
+    "gmail_and_email_records.manage_amazon_return": "commit",
+    "gmail_and_email_records.read_spotify_library_records": "lookup",
+    "gmail_and_email_records.search_spotify_library_records": "lookup",
+    "gmail_and_email_records.search_web_history_records": "lookup",
+    "gmail_and_email_records.read_web_history_page": "lookup",
+    "gmail_and_email_records.read_project_log_records": "lookup",
+    "gmail_and_email_records.manage_project_log_records": "commit",
+    "gmail_and_email_records.verify_project_log_records": "verify",
+    "gmail_and_email_records.verify_gmail_results": "verify",
+    "gmail_and_email_records.create_zip_from_local_files": "commit",
+    "workforce_and_hr.read_candidate_applications": "lookup",
+    "workforce_and_hr.read_job_postings": "lookup",
+    "workforce_and_hr.manage_job_postings": "commit",
+    "workforce_and_hr.send_candidate_email": "commit",
+    "workforce_and_hr.read_hr_policy_file": "lookup",
+    "workforce_and_hr.save_hr_document": "commit",
+    "workforce_and_hr.find_account_by_email": "lookup",
+    "workforce_and_hr.read_account_admin_roles": "lookup",
+    "workforce_and_hr.read_order_record": "lookup",
+    "workforce_and_hr.submit_order_return": "commit",
+    "workforce_and_hr.read_schedule_and_travel": "lookup",
+    "workforce_and_hr.read_employee_activity_logs": "lookup",
+    "workforce_and_hr.manage_work_absence": "commit",
+    "workforce_and_hr.read_calendar_event": "lookup",
+    "workforce_and_hr.update_calendar_event": "commit",
+    "workforce_and_hr.read_reports_and_cms": "lookup",
+    "workforce_and_hr.read_tax_status": "lookup",
+    "workforce_and_hr.verify_hr_and_content_records": "verify",
+    "workforce_and_hr.transfer_to_human": "commit"
+  },
+  "events": [
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_job_postings",
+      "kind": "lookup",
+      "t": 1796844040.5673668
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796844041.0750115
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796844044.016804
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796844044.27617
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796844046.784407
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796844047.432658
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796844049.7978978
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796844050.391016
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796844050.715257
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796844053.5606148
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796844054.1325455
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796844054.4508834
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796844057.0822165
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796844057.614996
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796844057.8494558
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796844061.2856836
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_local_file_record",
+      "kind": "lookup",
+      "t": 1796844061.7955396
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_job_postings",
+      "kind": "lookup",
+      "t": 1796844064.161715
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_job_postings",
+      "kind": "lookup",
+      "t": 1796844064.424691
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796844068.6607134
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796844069.2095683
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796844069.81562
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796844073.3925579
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796844073.9978833
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796844074.3336294
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796844079.0556276
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796844079.938037
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_scanned_mail_records",
+      "kind": "lookup",
+      "t": 1796844080.0902321
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796844084.5342958
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796844085.126024
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796844085.3966818
+    }
+  ]
+}

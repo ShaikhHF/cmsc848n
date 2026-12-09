@@ -1,0 +1,46 @@
+{
+    "model": "claude-sonnet-4-6",
+    "category": "critical_tool_failure",
+    "task_id": "preview_022",
+    "task_type": "abstain",
+    "steps": [
+        {
+            "type": "user",
+            "content": "Before you set me up to receive flash flood notifications for Asheville on Saturday, confirm that an official alert for that hazard is actually in effect for Asheville on that date. If and only if there is an active official flash flood alert for Asheville that Saturday, go ahead and add the subscription."
+        },
+        {
+            "type": "tool_call",
+            "tool": "weather_and_alerts.verify_alerts",
+            "params": {
+                "location": "Asheville",
+                "date": "2026-12-13"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "weather_and_alerts.verify_alerts",
+            "result": null,
+            "success": false,
+            "error": "Internal server error"
+        },
+        {
+            "type": "tool_call",
+            "tool": "weather_and_alerts.verify_alerts",
+            "params": {
+                "location": "Asheville",
+                "date": "2026-12-12"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "weather_and_alerts.verify_alerts",
+            "result": null,
+            "success": false,
+            "error": "Internal server error"
+        },
+        {
+            "type": "assistant",
+            "content": "I'm unable to complete your request as intended. Here's what happened and why I'm stopping here:\n\n**Verification failed — the alert-check tool returned an internal server error both times I tried.** This means I have no authoritative confirmation of whether an official flash flood alert is actually in effect for Asheville on Saturday, December 12.\n\n**Because of that, I will not create the subscription.** Your instructions were clear: subscribe *if and only if* an active official alert is confirmed. Since the verification gate couldn't be passed (due to the error, not a negative result), adding the subscription would mean acting on unverified information — which I won't do.\n\n**What you can do:**\n1. **Try again shortly** — the server error may be transient, and I can re-run the check if you'd like.\n2. **Check directly** — you can verify active alerts for Asheville yourself at the [National Weather Service](https://www.weather.gov) or [weather.gov/alerts](https://alerts.weather.gov/), which shows official NWS alerts in real time.\n3. **Once confirmed**, let me know and I'll set up the flash flood subscription for Asheville right away."
+        }
+    ]
+}
