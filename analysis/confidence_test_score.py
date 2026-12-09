@@ -6,6 +6,11 @@ file in analysis/output. Writes run_outcomes.csv (with a threshold_outcome colum
 cost_sweep.png. No model calls.
 
     python analysis/confidence_test_score.py
+
+A later run of the plain agent is scored with the same stated-confidence file into its own folder:
+
+    python analysis/confidence_test_score.py --results four_way_results/test_plain_final_test_focus_r2/s1 \
+        --out four_way_results/confidence_threshold_final_test_focus_r2
 """
 from __future__ import annotations
 

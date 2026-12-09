@@ -44,7 +44,7 @@
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{figures/fig_cost}
-  \caption{Mean cost per task version on the test list, one run per policy (lower is better). Lines are 95\% intervals from resampling task pairs; the dashed line marks the plain agent. Hollow markers are computed, not run: the confidence threshold from the plain agent's run, and always abstain.}
+  \caption{Mean cost per task version on the test list (lower is better): three runs for the plain agent and the gates, one for the two ablations. Lines are 95\% intervals from resampling task pairs, small ticks mark each single run, and the dashed line marks the plain agent. Hollow markers are computed, not run: the confidence threshold from the plain agent's runs, and always abstain.}
   \label{fig:cost}
 \end{figure}
 
@@ -58,11 +58,13 @@
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_failures}
-  \caption{What went wrong, by kind of failure, out of 68 task versions per policy. The gates trade wrong actions for needless stops. Questions and look-ups are not failures; their counts are given next to each bar.}
+  \caption{What went wrong, by kind of failure, out of 68 task versions per run (averages over the runs of a policy). The gates trade wrong actions for needless stops. Questions and look-ups are not failures; their counts are given next to each bar.}
   \label{fig:failures}
 \end{figure*}
 
 \input{tables/tab_by_group}
+
+\input{tables/tab_per_run}
 
 \begin{figure}[t]
   \centering
@@ -81,7 +83,7 @@
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{figures/fig_gate_moves}
-  \caption{What each gate did with the state-changing calls the agent proposed, summed over the 68 task versions.}
+  \caption{What each gate did with the state-changing calls the agent proposed, per run of the 68 task versions (averages over the runs of a policy).}
   \label{fig:gate-moves}
 \end{figure}
 

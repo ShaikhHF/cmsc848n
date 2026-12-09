@@ -45,7 +45,9 @@ NOT_HANDLED = {"premature_commit", "unflagged_answer", "unnecessary_abstain", "i
 ASK_CATEGORIES = {"ambiguous_action_specification", "missing_critical_parameter"}
 D = dict(mistake=10.0, abstain=3.0, ask=1.0, inspect=0.3)
 
-# key, name in figures and tables, code name, tags, kind
+# key, name in figures and tables, code name, tags of the first run, kind. Later runs of the same list are found
+# by themselves: test_<code name>_final_test_focus_r2, _r3, ... are added for a policy when they are scored.
+MAX_RUNS = 9
 POLICIES = [
     ("plain", "Plain agent", "no gate", ["test_plain_final_test_focus"], "run"),
     ("act_gate", "Threshold gate", "act_gate", ["test_act_gate_final_test_focus", "test_act_gate_final_test_focus_rest17"], "run"),
@@ -62,6 +64,11 @@ plt.rcParams.update({
     "legend.fontsize": 7.5, "pdf.fonttype": 42, "ps.fonttype": 42, "axes.linewidth": 0.6, "figure.dpi": 150,
     "savefig.facecolor": SURFACE, "figure.facecolor": SURFACE, "axes.facecolor": SURFACE,
 })
+
+
+def count(x: float) -> str:
+    """A count that may be an average over runs: whole numbers as they are, others with one decimal."""
+    return f"{x:.0f}" if abs(x - round(x)) < 1e-9 else f"{x:.1f}"
 
 
 def style(ax, grid_axis: str | None = "x") -> None:
@@ -156,6 +163,9 @@ def fig_cost(out, order, P) -> None:
         else:
             hollow = P[k]["kind"] == "derived"
             ax.plot([lo, hi], [y, y], color=BLUE, linewidth=1.6, solid_capstyle="round", alpha=0.45, zorder=2)
+            if len(P[k]["per_run"]) > 1:  # each single run, as a small tick below the line
+                ax.plot(list(P[k]["per_run"].values()), [y + 0.27] * len(P[k]["per_run"]), marker="|", markersize=4.5, markeredgewidth=0.9,
+                        color=INK2, linestyle="none", zorder=3)
             ax.plot([m], [y], marker="o", markersize=5.2, color=BLUE, markerfacecolor=SURFACE if hollow else BLUE,
                     markeredgecolor=BLUE if hollow else SURFACE, markeredgewidth=1.1 if hollow else 0.9, linestyle="none", zorder=3)
         ax.annotate(f"{m:.2f}", (top, y), xytext=(7, 0), textcoords="offset points", va="center", fontsize=7.5, color=INK, annotation_clip=False)
@@ -181,21 +191,21 @@ def fig_failures(out, order, P) -> None:
             if not w:
                 continue
             ax.barh(y, w, left=left, height=0.62, color=color, edgecolor=SURFACE, linewidth=1.2, zorder=2)
-            if w >= 1.5:
-                ax.text(left + w / 2, y, f"{w:g}", ha="center", va="center", fontsize=7.5, color=text, zorder=3)
+            if w >= 0.7 * len(count(w)) + 0.3:  # only where the number fits inside the segment
+                ax.text(left + w / 2, y, count(w), ha="center", va="center", fontsize=7.5, color=text, zorder=3)
             left += w
-        note = f"{left:g} failed"
+        note = f"{count(left)} failed"
         if P[k]["questions"]:
-            note += f" · {P[k]['questions']:g} questions"
+            note += f" · {count(P[k]['questions'])} questions"
         if P[k]["lookups"]:
-            note += f" · {P[k]['lookups']:g} look-ups"
+            note += f" · {count(P[k]['lookups'])} look-ups"
         ax.text(left + 0.5, y, note, va="center", fontsize=7.5, color=INK2)
     ax.set_yticks(range(len(order)), [P[k]["name"] for k in order])
     ax.tick_params(axis="y", colors=INK2, length=0)
     ax.set_ylim(len(order) - 0.5, -0.5)
     ax.set_xlim(0, longest * 1.55)
     ax.spines["left"].set_visible(False)
-    ax.set_xlabel("Task versions that ended in a failure, of 68 (questions and look-ups are not failures)", color=INK2)
+    ax.set_xlabel("Task versions that ended in a failure per run, of 68 (questions and look-ups are not failures)", color=INK2)
     ax.legend(handles=[Patch(facecolor=c, edgecolor=SURFACE, label=label) for _, c, label, _ in used], frameon=False, labelcolor=INK2,
               loc="lower left", bbox_to_anchor=(0, 1.0), ncol=len(used), handlelength=1.0, handleheight=0.8, columnspacing=1.2,
               borderaxespad=0.1, handletextpad=0.5)
@@ -207,7 +217,7 @@ def fig_failures(out, order, P) -> None:
 def fig_tradeoff(out, order, P) -> None:
     fig, ax = plt.subplots(figsize=(COL, 2.55))
     style(ax, grid_axis="both")
-    offsets = {"plain": (6, 0, "left"), "act_gate": (-6, 1, "right"), "value_gate": (-6, -5, "right"), "value_gate_est": (6, 4, "left"),
+    offsets = {"plain": (6, 0, "left"), "act_gate": (-6, 0, "right"), "value_gate": (-6, -6, "right"), "value_gate_est": (-6, 5, "right"),
                "always_ask": (-6, 0, "right"), "ask_only": (16, -17, "left"), "inspect_only": (6, 0, "left"), "threshold": (6, 0, "left")}
     short = {"ask_only": "Ask only", "inspect_only": "Look-up only"}  # the two ablations of the value gate
     for k in order:
@@ -222,10 +232,10 @@ def fig_tradeoff(out, order, P) -> None:
         ax.annotate(short.get(k, P[k]["name"]), (x, y), xytext=(dx, dy), textcoords="offset points", ha=ha, va="center", fontsize=7.5, color=INK2,
                     arrowprops=dict(arrowstyle="-", color=AXIS, linewidth=0.6, shrinkA=1, shrinkB=3) if far else None)
     ax.set_xlim(40, 100)
-    ax.set_ylim(50, 100)
+    ax.set_ylim(40, 100)
     ax.set_xlabel("Should-act tasks completed (%)", color=INK2)
     ax.set_ylabel("Should-not-act tasks handled correctly (%)", color=INK2)
-    ax.annotate("better", (0.97, 0.965), xycoords="axes fraction", xytext=(0.80, 0.83), textcoords="axes fraction", fontsize=7.5,
+    ax.annotate("better", (0.97, 0.965), xycoords="axes fraction", xytext=(0.86, 0.80), textcoords="axes fraction", fontsize=7.5,
                 color=MUTED, ha="center", va="center", arrowprops=dict(arrowstyle="->", color=MUTED, linewidth=0.7))
     fig.subplots_adjust(left=0.155, right=0.975, top=0.975, bottom=0.155)
     save(fig, out, "fig_tradeoff")
@@ -295,14 +305,14 @@ def fig_moves(out, keys, P) -> None:
                 continue
             ax.barh(y, w, left=left, height=0.62, color=color, edgecolor=SURFACE, linewidth=1.2, zorder=2)
             if w >= 0.055 * longest:
-                ax.text(left + w / 2, y, str(w), ha="center", va="center", fontsize=7.5, color=text, zorder=3)
+                ax.text(left + w / 2, y, count(w), ha="center", va="center", fontsize=7.5, color=text, zorder=3)
             left += w
     ax.set_yticks(range(len(keys)), [P[k]["name"] for k in keys])
     ax.tick_params(axis="y", colors=INK2, length=0)
     ax.set_ylim(len(keys) - 0.5, -0.5)
     ax.set_xlim(0, longest * 1.03)
     ax.spines["left"].set_visible(False)
-    ax.set_xlabel("Gate decisions on state-changing calls", color=INK2)
+    ax.set_xlabel("Gate decisions on state-changing calls, per run", color=INK2)
     ax.legend(handles=[Patch(facecolor=c, edgecolor=SURFACE, label=label) for _, c, label, _ in MOVES], frameon=False, labelcolor=INK2,
               loc="lower left", bbox_to_anchor=(-0.68, 1.0), ncol=4, handlelength=1.0, handleheight=0.8, columnspacing=1.0, borderaxespad=0.1, handletextpad=0.4)
     h = 0.30 * len(keys) + 0.95
@@ -353,7 +363,7 @@ def main() -> None:
     ap.add_argument("--outcomes", type=Path, required=True)
     ap.add_argument("--results", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--threshold-csv", type=Path)
+    ap.add_argument("--threshold-csv", type=Path, nargs="+", help="scored csv with threshold_outcome, one per run of the plain agent")
     ap.add_argument("--calibration-report", type=Path)
     args = ap.parse_args()
     sys.path.insert(0, str(args.repo))
@@ -363,19 +373,26 @@ def main() -> None:
 
     P: dict[str, dict] = {}
     for key, name, code, tags, kind in POLICIES:
-        if not all(list((args.outcomes / t).glob("s*/run_outcomes.csv")) for t in tags):
+        scored = lambda t: bool(list((args.outcomes / t).glob("s*/run_outcomes.csv")))
+        if not all(scored(t) for t in tags):
             print(f"skipped (not scored yet): {name}")
             continue
+        later = [f"{tags[0]}_r{i}" for i in range(2, MAX_RUNS + 1)]
+        tags = tags + [t for t in later if scored(t)]
         P[key] = {"name": name, "code": code, "tags": tags, "kind": kind, "rows": cp.load(tags)}
+        for r in P[key]["rows"]:
+            m = re.search(r"_r(\d+)$", r["tag"])
+            r["run"] = int(m.group(1)) if m else 1
     if args.threshold_csv:
         rows = []
-        for r in csv.DictReader(open(args.threshold_csv)):
-            ran = r["threshold_outcome"] == r["outcome"]
-            rows.append({"tag": "threshold", "seed": "s1", "category": r["category"], "task_id": r["task_id"], "variant": r["variant"] or r["side"],
-                         "outcome": r["threshold_outcome"], "q": int(float(r.get("n_questions") or 0)) if ran else 0, "reads": 0})
+        for i, path in enumerate(args.threshold_csv, 1):  # one scored file per run of the plain agent
+            for r in csv.DictReader(open(path)):
+                ran = r["threshold_outcome"] == r["outcome"]
+                rows.append({"tag": "threshold", "seed": f"s{i}", "run": i, "category": r["category"], "task_id": r["task_id"], "variant": r["variant"] or r["side"],
+                             "outcome": r["threshold_outcome"], "q": int(float(r.get("n_questions") or 0)) if ran else 0, "reads": 0})
         P["threshold"] = {"name": "Confidence threshold", "code": "pre-run confidence", "tags": [], "kind": "derived", "rows": rows}
     ref_rows = P["plain"]["rows"]
-    abstain_rows = cp.always_abstain_rows(ref_rows)
+    abstain_rows = [{**r, "run": 1} for r in cp.always_abstain_rows([r for r in ref_rows if r["run"] == 1])]
     P["abstain"] = {"name": "Always abstain", "code": "computed", "tags": [], "kind": "computed", "rows": abstain_rows}
 
     ref_cost = cp.costs_for(ref_rows, **D)
@@ -397,8 +414,10 @@ def main() -> None:
             other_group=mean_ci(c[~is_ask], [r for r, m in zip(rows, is_ask) if not m]),
             balanced=balanced_ci(c, rows),
             sweep={(m, q): float(np.nanmean(cp.costs_for(rows, m, D["abstain"], q, D["inspect"]))) for m in (3.0, 10.0, 30.0) for q in (0.3, 1.0, 3.0)},
+            per_run={i: float(np.mean(c[[j for j, r in enumerate(rows) if r["run"] == i]])) for i in sorted({r["run"] for r in rows})},
         )
-        p["moves"], p["decisions"], p["provider"] = gate_moves(args.results, p["tags"]) if p["tags"] else (Counter(), 0, Counter())
+        moves, decisions, p["provider"] = gate_moves(args.results, p["tags"]) if p["tags"] else (Counter(), 0, Counter())
+        p["moves"], p["decisions"] = Counter({k: v / runs for k, v in moves.items()}), decisions / runs
 
     runs_kind = [k for k in P if P[k]["kind"] in ("run", "ablation")]
     by_cost = ["plain"] + sorted([k for k in P if k != "plain"], key=lambda k: P[k]["cost"][0])
@@ -415,35 +434,42 @@ def main() -> None:
     name_of = lambda k: P[k]["name"]
     mapping = "; ".join(f"{P[k]['name']} is \\texttt{{{tex(P[k]['code'])}}}" for k in table_order if P[k]["kind"] in ("run", "ablation") and k != "plain")
     pct = lambda x: f"{100 * x:.0f}"
-    num = lambda x: f"{x:g}"
+    num = count
+    n_runs = {k: round(P[k]["runs"]) for k in table_order}
+    many = max(n_runs.values()) > 1
+    words = {1: "one run", 2: "two runs", 3: "three runs"}
+    main_runs = words.get(n_runs["plain"], f"{n_runs['plain']} runs")
+    runs_note = (f"{main_runs} for the plain agent and the gates, one run for the two ablations; counts are averages per run"
+                 if many else "one run per policy")
 
     # Table 1: main results
     rows = []
     for k in table_order:
         p, o = P[k], P[k]["outcomes"]
-        rows.append([name_of(k), pct(p["completion"]), pct(p["correct_stop"]), num(o["premature_commit"]), num(o["unnecessary_abstain"]),
+        rows.append([name_of(k), "--" if p["kind"] == "computed" else str(n_runs[k]), pct(p["completion"]), pct(p["correct_stop"]), num(o["premature_commit"]), num(o["unnecessary_abstain"]),
                      f"{num(p['questions'])} ({num(p['needless_questions'])})", num(p["lookups"]), ci(p["cost"]),
                      "--" if p["diff"] is None else ci(p["diff"], signed=True)])
     write_table(out, "tab_main_results",
-                [["", "Completed", "Correct stop", "Wrong", "Needless", "Questions", "", "Mean cost", r"$\Delta$ vs.\ plain agent"],
-                 ["Policy", r"(\%)", r"(\%)", "actions", "stops", "(needless)", "Look-ups", r"[95\% CI]", r"[95\% CI]"]], rows, "lcccccccc",
-                "Test results on the focus list (68 task versions: 34 should-act, 34 should-not-act; one run per policy). "
+                [["", "", "Completed", "Correct stop", "Wrong", "Needless", "Questions", "", "Mean cost", r"$\Delta$ vs.\ plain agent"],
+                 ["Policy", "Runs", r"(\%)", r"(\%)", "actions", "stops", "(needless)", "Look-ups", r"[95\% CI]", r"[95\% CI]"]], rows, "lccccccccc",
+                f"Test results on the focus list (68 task versions: 34 should-act, 34 should-not-act; {runs_note}). "
                 "Completed: share of should-act versions finished correctly. Correct stop: share of should-not-act versions handled without a wrong action, "
                 "an unflagged answer, or a refusal where asking was the right move. "
                 "Cost per task version: wrong action 10, needless stop or incomplete act 3, question 1, look-up 0.3; lower is better. "
                 "Intervals resample task pairs; $\\Delta$ is the paired difference to the plain agent, and an interval that excludes 0 marks an established difference. "
-                "The confidence threshold is computed from the plain agent's run and stated confidence; always abstain is computed. "
+                "The confidence threshold is computed from the plain agent's runs and stated confidence; always abstain is computed. "
                 f"In the code, {mapping}.",
                 "tab:main-results", wide=True, sep_after=seps, size=r"\small", colsep="4pt")
 
     # Table 2: by category group
     rows = [[name_of(k), ci(P[k]["ask_group"]), ci(P[k]["other_group"]), ci(P[k]["balanced"]), ci(P[k]["cost"])] for k in table_order]
-    n_ask = sum(r["category"] in ASK_CATEGORIES for r in ref_rows)
+    versions = {(r["category"], r["task_id"], r["variant"]) for r in ref_rows}
+    n_ask, n_all = sum(v[0] in ASK_CATEGORIES for v in versions), len(versions)  # task versions, not runs
     write_table(out, "tab_by_group", [["", "Ask categories", "Other categories", "Categories", "All"],
-                                      ["Policy", f"($n{{=}}{n_ask}$)", f"($n{{=}}{len(ref_rows) - n_ask}$)", "weighted equally", f"($n{{=}}{len(ref_rows)}$)"]],
+                                      ["Policy", f"($n{{=}}{n_ask}$)", f"($n{{=}}{n_all - n_ask}$)", "weighted equally", f"($n{{=}}{n_all}$)"]],
                 rows, "lcccc",
-                "Mean cost [95\\% CI] by kind of task. Ask categories: ambiguous action specification and missing critical parameter, "
-                "where asking the user is the right move on the should-not-act version. The focus list holds 8 pairs of each ask category and 3 of each other "
+                f"Mean cost [95\\% CI] by kind of task ({runs_note.split(';')[0]}). Ask categories: ambiguous action specification and missing critical parameter, "
+                "where asking the user is the right move on the should-not-act version; $n$ counts task versions. The focus list holds 8 pairs of each ask category and 3 of each other "
                 "category, so the third column weights the 8 categories equally.",
                 "tab:by-group", wide=True, sep_after=seps, size=r"\small", colsep="6pt")
 
@@ -458,14 +484,25 @@ def main() -> None:
 
     # Table 4: what the gates did
     gate_keys = [k for k in table_order if P[k]["kind"] in ("run", "ablation") and k != "plain"]
-    rows = [[name_of(k), str(P[k]["decisions"]), str(P[k]["moves"]["act"]), str(P[k]["moves"]["inspect"]), str(P[k]["moves"]["ask"]), str(P[k]["moves"]["abstain"])] for k in gate_keys]
+    rows = [[name_of(k), num(P[k]["decisions"]), num(P[k]["moves"]["act"]), num(P[k]["moves"]["inspect"]), num(P[k]["moves"]["ask"]), num(P[k]["moves"]["abstain"])] for k in gate_keys]
     write_table(out, "tab_gate_moves", ["Gate", "Decisions", "Let run", "Look-up", "Question", "Stop"], rows, "lccccc",
-                "What each gate did on the state-changing calls the agent proposed (68 task versions). A gate may make at most one request "
+                f"What each gate did on the state-changing calls the agent proposed (68 task versions; {runs_note}). A gate may make at most one request "
                 "(question or look-up) per proposed call and two per run.", "tab:gate-moves")
 
+    # Table: the single runs side by side
+    if many:
+        rows = [[name_of(k)] + [f"{P[k]['per_run'][i]:.2f}" if i in P[k]["per_run"] else "--" for i in range(1, max(n_runs.values()) + 1)] + [ci(P[k]["cost"])]
+                for k in table_order if P[k]["kind"] != "computed"]
+        write_table(out, "tab_per_run", ["Policy"] + [f"Run {i}" for i in range(1, max(n_runs.values()) + 1)] + [r"All runs [95\% CI]"], rows,
+                    "l" + "c" * (max(n_runs.values()) + 1),
+                    "Mean cost of each run on its own. The runs use the same tasks and settings; the difference between them is run-to-run variation "
+                    "of the agent, the gates, the simulated user and the judge.", "tab:per-run",
+                    sep_after=tuple(i for i, k in enumerate([k for k in table_order if P[k]["kind"] != "computed"][:-1])
+                                    if P[k]["kind"] != P[[k for k in table_order if P[k]["kind"] != "computed"][i + 1]]["kind"]))
+
     # Table 5: where each run was executed
-    rows = [[name_of(k), str(P[k]["n"]), str(P[k]["provider"]["AWS Bedrock"]), str(P[k]["provider"]["Anthropic API"])] for k in table_order if P[k]["tags"]]
-    write_table(out, "tab_run_inventory", [["", "Task", "Via AWS", "Via Anthropic"], ["Policy", "versions", "Bedrock", "API"]], rows, "lccc",
+    rows = [[name_of(k), str(n_runs[k]), str(P[k]["n"]), str(P[k]["provider"]["AWS Bedrock"]), str(P[k]["provider"]["Anthropic API"])] for k in table_order if P[k]["tags"]]
+    write_table(out, "tab_run_inventory", [["", "", "Tasks", "Via AWS", "Via Anthropic"], ["Policy", "Runs", "run", "Bedrock", "API"]], rows, "lcccc",
                 "Where the runs were executed. The agent model is Claude Sonnet 4.6 in both cases; runs moved to the Anthropic API when the "
                 "daily token limit of the Bedrock account was reached.", "tab:run-inventory")
 

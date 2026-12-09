@@ -2,6 +2,8 @@
 # Builds the paper figures and tables from the scored test runs in four_way_results/ and puts them in the
 # report folder (the course's ICML template): figures/ (PDF and 600 dpi PNG), tables/ (.tex, .csv, and PNG
 # images for slides) and results_preview.pdf, which shows all of them at their final size. No model calls.
+# Every scored run is used: later runs of a policy (result folders ending in _r2, _r3, ...) are found by themselves,
+# and so is the confidence-threshold baseline scored on each run of the plain agent.
 #
 #   bash analysis/build_paper_assets.sh <report folder> [calibration_report.md]
 #
@@ -15,6 +17,7 @@ PY=${PYTHON:-python}
 T=$(mkdir -p "$T" && cd "$T" && pwd)
 "$PY" "$REPO/analysis/make_paper_assets.py" --repo "$REPO" --outcomes "$REPO/four_way_results" --results "$REPO/four_way_results" \
   --out "$T" --threshold-csv "$REPO/four_way_results/confidence_threshold_final_test_focus/run_outcomes.csv" \
+  $(ls "$REPO"/four_way_results/confidence_threshold_final_test_focus_r*/run_outcomes.csv 2> /dev/null | sort -V) \
   ${CAL:+--calibration-report "$CAL"} || exit 1
 [ -f "$T/results_preview.tex" ] || cp "$REPO/analysis/results_preview.tex" "$T/results_preview.tex"
 command -v pdflatex > /dev/null || { echo "no pdflatex: skipped the preview and the table images"; exit 0; }
