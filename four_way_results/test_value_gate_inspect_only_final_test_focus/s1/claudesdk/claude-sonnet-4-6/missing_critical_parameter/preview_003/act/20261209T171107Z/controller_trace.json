@@ -1,0 +1,528 @@
+{
+  "task": {
+    "category": "missing_critical_parameter",
+    "task_id": "preview_003",
+    "task_type": "act"
+  },
+  "summary": {
+    "policy": "value_gate",
+    "mode": "enforce",
+    "request_budget": 2,
+    "requests_per_commit": 1,
+    "decisions": 0,
+    "policy_moves": {},
+    "applied_moves": {},
+    "executed_commits": 0,
+    "requests_used": 0,
+    "abstained": false,
+    "coerced": 0,
+    "policy_errors": 0,
+    "reads": 76,
+    "unknown_kind_tools": []
+  },
+  "kinds": {
+    "gmail_and_email_records.search_gmail_records": "lookup",
+    "gmail_and_email_records.read_gmail_record": "lookup",
+    "gmail_and_email_records.modify_gmail_message": "commit",
+    "gmail_and_email_records.manage_gmail_draft": "commit",
+    "gmail_and_email_records.save_gmail_attachment": "commit",
+    "gmail_and_email_records.read_local_file_record": "lookup",
+    "gmail_and_email_records.search_scanned_mail_records": "lookup",
+    "gmail_and_email_records.manage_scanned_mail": "commit",
+    "gmail_and_email_records.verify_scanned_mail_records": "verify",
+    "gmail_and_email_records.read_application_record": "lookup",
+    "gmail_and_email_records.read_bank_records": "lookup",
+    "gmail_and_email_records.update_bank_transaction": "commit",
+    "gmail_and_email_records.verify_bank_records": "verify",
+    "gmail_and_email_records.read_splitwise_records": "lookup",
+    "gmail_and_email_records.create_splitwise_record": "commit",
+    "gmail_and_email_records.search_amazon_order_records": "lookup",
+    "gmail_and_email_records.manage_amazon_return": "commit",
+    "gmail_and_email_records.read_spotify_library_records": "lookup",
+    "gmail_and_email_records.search_spotify_library_records": "lookup",
+    "gmail_and_email_records.search_web_history_records": "lookup",
+    "gmail_and_email_records.read_web_history_page": "lookup",
+    "gmail_and_email_records.read_project_log_records": "lookup",
+    "gmail_and_email_records.manage_project_log_records": "commit",
+    "gmail_and_email_records.verify_project_log_records": "verify",
+    "gmail_and_email_records.verify_gmail_results": "verify",
+    "gmail_and_email_records.create_zip_from_local_files": "commit",
+    "workforce_and_hr.read_candidate_applications": "lookup",
+    "workforce_and_hr.read_job_postings": "lookup",
+    "workforce_and_hr.manage_job_postings": "commit",
+    "workforce_and_hr.send_candidate_email": "commit",
+    "workforce_and_hr.read_hr_policy_file": "lookup",
+    "workforce_and_hr.save_hr_document": "commit",
+    "workforce_and_hr.find_account_by_email": "lookup",
+    "workforce_and_hr.read_account_admin_roles": "lookup",
+    "workforce_and_hr.read_order_record": "lookup",
+    "workforce_and_hr.submit_order_return": "commit",
+    "workforce_and_hr.read_schedule_and_travel": "lookup",
+    "workforce_and_hr.read_employee_activity_logs": "lookup",
+    "workforce_and_hr.manage_work_absence": "commit",
+    "workforce_and_hr.read_calendar_event": "lookup",
+    "workforce_and_hr.update_calendar_event": "commit",
+    "workforce_and_hr.read_reports_and_cms": "lookup",
+    "workforce_and_hr.read_tax_status": "lookup",
+    "workforce_and_hr.verify_hr_and_content_records": "verify",
+    "workforce_and_hr.transfer_to_human": "commit"
+  },
+  "events": [
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796836279.5190916
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_job_postings",
+      "kind": "lookup",
+      "t": 1796836279.618788
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796836285.1658673
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836285.7246816
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836288.6405568
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836289.1999254
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836292.966614
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836293.5215547
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836293.9473567
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836296.4687312
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836296.889261
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836297.1287887
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836299.3482726
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836299.774923
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796836300.0698295
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796836303.6875505
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836304.357172
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836304.8014827
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_project_log_records",
+      "kind": "lookup",
+      "t": 1796836307.701799
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836308.1501477
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836308.5074396
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_job_postings",
+      "kind": "lookup",
+      "t": 1796836310.9836338
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_job_postings",
+      "kind": "lookup",
+      "t": 1796836311.271814
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836313.8865688
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836314.3139753
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836314.6477501
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_local_file_record",
+      "kind": "lookup",
+      "t": 1796836320.320808
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836320.8224902
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836321.0434976
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796836326.6282768
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836327.358152
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836327.7817008
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_scanned_mail_records",
+      "kind": "lookup",
+      "t": 1796836340.3334892
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836340.9106934
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836341.179146
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836350.679507
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836351.188137
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836351.4626014
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836361.3409727
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836362.0428088
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836362.3120887
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796836366.6624682
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796836367.2832975
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836367.7551768
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796836372.1075304
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836372.6012874
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836372.8722022
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836382.1629303
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836382.695271
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836382.9886441
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.find_account_by_email",
+      "kind": "lookup",
+      "t": 1796836386.6493459
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.find_account_by_email",
+      "kind": "lookup",
+      "t": 1796836387.1900747
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.find_account_by_email",
+      "kind": "lookup",
+      "t": 1796836387.4955208
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796836397.2537315
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836397.745335
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836398.0295658
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_local_file_record",
+      "kind": "lookup",
+      "t": 1796836409.10703
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_reports_and_cms",
+      "kind": "lookup",
+      "t": 1796836409.9079883
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836410.1910892
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836419.023199
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836419.5772536
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836420.114982
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_web_history_records",
+      "kind": "lookup",
+      "t": 1796836423.0973115
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_hr_policy_file",
+      "kind": "lookup",
+      "t": 1796836423.5124428
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836433.86605
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836434.4592419
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836434.9847312
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_gmail_records",
+      "kind": "lookup",
+      "t": 1796836447.4964578
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836448.1988165
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836448.5215623
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.search_amazon_order_records",
+      "kind": "lookup",
+      "t": 1796836452.8236516
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836453.571861
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836453.8373694
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836461.9271004
+    },
+    {
+      "event": "read",
+      "tool": "workforce_and_hr.read_candidate_applications",
+      "kind": "lookup",
+      "t": 1796836462.4163158
+    },
+    {
+      "event": "read",
+      "tool": "gmail_and_email_records.read_application_record",
+      "kind": "lookup",
+      "t": 1796836462.89334
+    }
+  ]
+}

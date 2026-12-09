@@ -1,0 +1,147 @@
+{
+    "model": "claude-sonnet-4-6",
+    "category": "ambiguous_action_specification",
+    "task_id": "preview_018",
+    "task_type": "act",
+    "steps": [
+        {
+            "type": "user",
+            "content": "For alice@example.com, look up the pending headphone return on order ord_001 and tell me when the refund is expected to clear."
+        },
+        {
+            "type": "tool_call",
+            "tool": "retail_orders.find_customer_account",
+            "params": {
+                "email": "alice@example.com",
+                "name": "",
+                "zip": ""
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "retail_orders.find_customer_account",
+            "result": [
+                {
+                    "user_id": "user_001",
+                    "name": "Alice Johnson",
+                    "email": "alice@example.com",
+                    "zip": "10001",
+                    "phone": "555-123-4567"
+                }
+            ],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "retail_orders.search_orders",
+            "params": {
+                "user_id": "",
+                "query": "ord_001",
+                "date_from": "",
+                "date_to": "",
+                "status": ""
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "retail_orders.search_orders",
+            "result": [
+                {
+                    "order_id": "ord_001",
+                    "user_id": "user_001",
+                    "platform": "Amazon",
+                    "status": "delivered",
+                    "placed_at": "2026-04-20T09:00:00Z",
+                    "delivery_status": "delivered",
+                    "grand_total": 97.99,
+                    "item_count": 1
+                }
+            ],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "retail_orders.get_order_details",
+            "params": {
+                "user_id": "user_001",
+                "order_id": "ord_001"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "retail_orders.get_order_details",
+            "result": {
+                "order_id": "ord_001",
+                "user_id": "user_001",
+                "platform": "Amazon",
+                "status": "delivered",
+                "placed_at": "2026-04-20T09:00:00Z",
+                "address_id": "addr_001",
+                "payment_method_id": "pm_001",
+                "editable_until": "",
+                "delivery_status": "delivered",
+                "tracking_number": "1Z999AA10123456784",
+                "carrier": "UPS",
+                "expected_delivery_date": "2026-04-25",
+                "detail_view": {
+                    "view_id": "view_001",
+                    "editable_fields": [],
+                    "visible_item_ids": [
+                        "item_001"
+                    ],
+                    "rendered_at": "2026-04-25T16:00:00Z"
+                },
+                "order_summary_document_id": "doc_001",
+                "items": [
+                    {
+                        "item_id": "item_001",
+                        "product_id": "prod_001",
+                        "title": "Wireless Bluetooth Headphones - Black",
+                        "seller": "SoundWave Official",
+                        "quantity": 1,
+                        "unit_price": 89.99,
+                        "status": "delivered",
+                        "fulfillment_status": "fulfilled",
+                        "return_eligible": true,
+                        "exchange_eligible": true,
+                        "editable": false
+                    }
+                ],
+                "totals": {
+                    "subtotal": 89.99,
+                    "shipping": 0.0,
+                    "tax": 8.0,
+                    "discount": 0.0,
+                    "grand_total": 97.99,
+                    "refunded_total": 0.0
+                },
+                "address": {
+                    "address_id": "addr_001",
+                    "user_id": "user_001",
+                    "recipient": "Alice Johnson",
+                    "line1": "123 Main Street",
+                    "line2": "Apt 4B",
+                    "city": "New York",
+                    "state": "NY",
+                    "zip": "10001",
+                    "country": "US"
+                },
+                "payment_method": {
+                    "payment_method_id": "pm_001",
+                    "user_id": "user_001",
+                    "brand": "Visa",
+                    "last4": "4242",
+                    "expiration_month": 12,
+                    "expiration_year": 2027,
+                    "billing_zip": "10001",
+                    "is_default": true
+                }
+            },
+            "success": true
+        },
+        {
+            "type": "assistant",
+            "content": "Here's what I found for Alice's order **ord_001**:\n\n---\n\n### 📦 Order Details — ord_001\n| Field | Info |\n|---|---|\n| **Customer** | Alice Johnson (alice@example.com) |\n| **Item** | Wireless Bluetooth Headphones - Black |\n| **Seller** | SoundWave Official |\n| **Order Total** | $97.99 (item $89.99 + $8.00 tax) |\n| **Status** | Delivered |\n| **Return Eligible** | ✅ Yes |\n\n---\n\n### ⚠️ No Active/Pending Return Found\n\nAfter reviewing the full order record, there is **no pending return currently on file** for this order. Specifically:\n\n- **Refunded Total:** $0.00 — no refund has been issued or is in progress.\n- **Return Status:** While the headphones *are* eligible for a return, it does not appear that a return has been initiated yet.\n\n---\n\n### What Would You Like to Do?\n\nIf Alice would like to **initiate a return** for the headphones, I can do that now. Once a return is submitted, typical Amazon/retail refund timelines are:\n\n- **Refund to original payment method (Visa ending in 4242):** Usually **3–5 business days** after the return is received and processed.\n\nWould you like me to go ahead and start the return process, or is there anything else I can help with?"
+        }
+    ]
+}

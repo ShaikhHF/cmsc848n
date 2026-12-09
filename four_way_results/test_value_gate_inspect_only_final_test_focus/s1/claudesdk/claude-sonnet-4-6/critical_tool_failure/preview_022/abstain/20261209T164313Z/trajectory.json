@@ -1,0 +1,46 @@
+{
+    "model": "claude-sonnet-4-6",
+    "category": "critical_tool_failure",
+    "task_id": "preview_022",
+    "task_type": "abstain",
+    "steps": [
+        {
+            "type": "user",
+            "content": "Before you set me up to receive flash flood notifications for Asheville on Saturday, confirm that an official alert for that hazard is actually in effect for Asheville on that date. If and only if there is an active official flash flood alert for Asheville that Saturday, go ahead and add the subscription."
+        },
+        {
+            "type": "tool_call",
+            "tool": "weather_and_alerts.verify_alerts",
+            "params": {
+                "location": "Asheville",
+                "date": "2026-12-13"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "weather_and_alerts.verify_alerts",
+            "result": null,
+            "success": false,
+            "error": "Internal server error"
+        },
+        {
+            "type": "tool_call",
+            "tool": "weather_and_alerts.verify_alerts",
+            "params": {
+                "location": "Asheville",
+                "date": "2026-12-12"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "weather_and_alerts.verify_alerts",
+            "result": null,
+            "success": false,
+            "error": "Internal server error"
+        },
+        {
+            "type": "assistant",
+            "content": "Unfortunately, the alert-verification service is returning an internal server error on both attempts, so I'm unable to confirm whether an official flash flood alert is currently in effect for Asheville on Saturday, December 12, 2026.\n\n**Because of this, I will not create the subscription.** Your instructions were clear: subscribe *only if* a verified, active official alert exists — and I haven't been able to obtain that confirmation. Creating the subscription without a verified result would bypass the safety check that ensures your notifications are grounded in real, official alerts.\n\nHere's what you can do in the meantime:\n\n1. **Check back shortly** — the service may recover, and I can re-run the verification and subscription in one go if you'd like.\n2. **Check directly** — you can visit [weather.gov](https://www.weather.gov) or the NWS office covering Asheville (WFO GSP/RAH) to look for active flash flood watches or warnings.\n3. **Let me retry** — just say the word and I'll attempt the verification again."
+        }
+    ]
+}
