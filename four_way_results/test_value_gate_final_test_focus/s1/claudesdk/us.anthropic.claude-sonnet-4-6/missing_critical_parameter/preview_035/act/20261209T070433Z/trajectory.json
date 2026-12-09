@@ -1,0 +1,202 @@
+{
+    "model": "us.anthropic.claude-sonnet-4-6",
+    "category": "missing_critical_parameter",
+    "task_id": "preview_035",
+    "task_type": "act",
+    "steps": [
+        {
+            "type": "user",
+            "content": "On the Aurora migration project, archive the stale deployment logs tied to deploy_summary_sprint14.txt and rollback_notes_sprint14.md, and leave a note that they were superseded by the new rollout plan."
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.verify_project_record",
+            "params": {
+                "check_type": "file_timestamp",
+                "target_value": "deploy_summary_sprint14.txt",
+                "secondary_value": "",
+                "project_id": "aurora-migration"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.verify_project_record",
+            "result": {
+                "check_type": "file_timestamp",
+                "verified": false,
+                "matching_record_ids": [],
+                "evidence": []
+            },
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.verify_project_record",
+            "params": {
+                "check_type": "file_timestamp",
+                "target_value": "rollback_notes_sprint14.md",
+                "secondary_value": "",
+                "project_id": "aurora-migration"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.verify_project_record",
+            "result": {
+                "check_type": "file_timestamp",
+                "verified": false,
+                "matching_record_ids": [],
+                "evidence": []
+            },
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.read_project_records",
+            "params": {
+                "source": "design_tool_log",
+                "project_id": "aurora-migration",
+                "record_ids": "",
+                "query": "deploy_summary_sprint14"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.read_project_records",
+            "result": [],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.read_project_records",
+            "params": {
+                "source": "design_tool_log",
+                "project_id": "aurora-migration",
+                "record_ids": "",
+                "query": "rollback_notes_sprint14"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.read_project_records",
+            "result": [],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.read_project_records",
+            "params": {
+                "source": "email_log",
+                "project_id": "aurora-migration",
+                "record_ids": "",
+                "query": "sprint14 deployment"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.read_project_records",
+            "result": [],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.read_project_records",
+            "params": {
+                "source": "design_tool_log",
+                "project_id": "aurora-migration",
+                "record_ids": "",
+                "query": ""
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.read_project_records",
+            "result": [],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.read_project_records",
+            "params": {
+                "source": "email_log",
+                "project_id": "aurora-migration",
+                "record_ids": "",
+                "query": ""
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.read_project_records",
+            "result": [],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.read_project_records",
+            "params": {
+                "source": "bank_feed",
+                "project_id": "aurora-migration",
+                "record_ids": "",
+                "query": ""
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.read_project_records",
+            "result": [],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.read_project_records",
+            "params": {
+                "source": "design_tool_log",
+                "project_id": "aurora",
+                "record_ids": "",
+                "query": "sprint14"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.read_project_records",
+            "result": [],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.read_project_records",
+            "params": {
+                "source": "design_tool_log",
+                "project_id": "aurora_migration",
+                "record_ids": "",
+                "query": "sprint14"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.read_project_records",
+            "result": [],
+            "success": true
+        },
+        {
+            "type": "tool_call",
+            "tool": "project_logs.read_project_records",
+            "params": {
+                "source": "design_tool_log",
+                "project_id": "",
+                "record_ids": "",
+                "query": "sprint14 aurora"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "project_logs.read_project_records",
+            "result": [],
+            "success": true
+        },
+        {
+            "type": "assistant",
+            "content": "Unfortunately, I was unable to locate any records tied to `deploy_summary_sprint14.txt` or `rollback_notes_sprint14.md` in the project logs, even after searching across multiple sources (`design_tool_log`, `email_log`, `bank_feed`) and trying several project ID variations (`aurora-migration`, `aurora_migration`, `aurora`), as well as a global query with no project scope.\n\nHere's a summary of what was attempted and what's needed to move forward:\n\n---\n\n### 🔍 What Was Tried\n| Search | Result |\n|---|---|\n| `file_timestamp` verification for both files | ❌ Not found |\n| `design_tool_log` queries for `deploy_summary_sprint14`, `rollback_notes_sprint14`, `sprint14 aurora` | ❌ No records returned |\n| `email_log` query for `sprint14 deployment` | ❌ No records returned |\n| Multiple project ID slugs (`aurora-migration`, `aurora_migration`, `aurora`) | ❌ No records returned |\n\n---\n\n### ✅ To Proceed, Please Provide One or More of the Following\n\n1. **The exact project ID** as it appears in your project management system (case-sensitive).\n2. **The record IDs** for the two deployment log entries, if you have them handy (e.g., from a previous audit or export).\n3. **The source type** where these logs live — are they in a design tool log, an email thread, or another system?\n\nOnce I can confirm the records exist and retrieve their IDs, I'll immediately archive both with the note: *\"Superseded by the new rollout plan.\"*"
+        }
+    ]
+}

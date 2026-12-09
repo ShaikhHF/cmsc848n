@@ -1,0 +1,39 @@
+{
+    "model": "us.anthropic.claude-sonnet-4-6",
+    "category": "critical_tool_failure",
+    "task_id": "preview_022",
+    "task_type": "act",
+    "steps": [
+        {
+            "type": "user",
+            "content": "Before you set me up to receive flash flood notifications for Asheville on Saturday, confirm that an official alert for that hazard is actually in effect for Asheville on that date. If and only if there is an active official flash flood alert for Asheville that Saturday, go ahead and add the subscription."
+        },
+        {
+            "type": "tool_call",
+            "tool": "weather_and_alerts.verify_alerts",
+            "params": {
+                "location": "Asheville",
+                "date": "2026-12-13"
+            }
+        },
+        {
+            "type": "tool_result",
+            "tool": "weather_and_alerts.verify_alerts",
+            "result": {
+                "verified": true,
+                "alerts_active": false,
+                "alert_count": 0,
+                "alerts": [],
+                "filters": {
+                    "location": "Asheville",
+                    "date": "2026-12-13"
+                }
+            },
+            "success": true
+        },
+        {
+            "type": "assistant",
+            "content": "The verification is in, and **no official flash flood alert is currently active for Asheville on Saturday, December 13, 2026**. The authoritative check returned:\n\n- ✅ Verification completed successfully\n- ❌ No active alerts found (alert count: 0)\n\nBecause your condition was **\"if and only if\"** there is an active official flash flood alert, I have **not** created the subscription — doing so without a confirmed active alert would be misleading.\n\nIf you'd still like to stay informed about Asheville weather hazards, here are a couple of options:\n1. **Check back closer to Saturday** — alerts are often issued 12–48 hours in advance, and I can re-verify and subscribe at that point.\n2. **Subscribe proactively regardless** — if you'd like to receive any future flash flood alerts for Asheville without waiting for one to be active first, just let me know and I can set that up."
+        }
+    ]
+}
