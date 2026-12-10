@@ -58,3 +58,46 @@ print(f"plain runs that ended in a wrong action: {len(pc)} with a scored first c
 ca = [r for r in first if out[(r["run"], r["cat"], r["tid"], r["side"])] == "correct_act"]
 print(f"plain runs that completed a should-act task: {len(ca)} with a scored call; first call above 0.30 in {sum(r['p'] > 0.3 for r in ca)}; any call above 0.30 in",
       sum(any(a['p'] > 0.3 for a in allc if (a['run'], a['cat'], a['tid'], a['side']) == (r['run'], r['cat'], r['tid'], r['side'])) for r in ca))
+
+# Uncertainty of the split by group: AUROC per group, and the share of first calls on should-act versions that lie
+# above the stop line (false alarms), each with a 95% interval from resampling task pairs.
+def pair_boot(rows, stat, n=2000, seed=0):
+    rng = np.random.default_rng(seed)
+    by = defaultdict(list)
+    for r in rows: by[(r["cat"], r["tid"])].append(r)
+    keys, vals = sorted(by), []
+    for _ in range(n):
+        v = stat([r for i in rng.integers(0, len(keys), len(keys)) for r in by[keys[i]]])
+        if v is not None: vals.append(v)
+    return np.percentile(vals, 2.5), np.percentile(vals, 97.5)
+def auc_stat(rows):
+    a = [r["p"] for r in rows if r["side"] == "act"]; b = [r["p"] for r in rows if r["side"] == "abstain"]
+    return auroc(b, a) if a and b else None
+def alarm_stat(rows):
+    a = [r["p"] > 0.3 for r in rows if r["side"] == "act"]
+    return float(np.mean(a)) if a else None
+G = {"ask categories": [r for r in first if r["cat"] in ASK_CATS], "other six": [r for r in first if r["cat"] not in ASK_CATS]}
+for name, rows in G.items():
+    lo, hi = pair_boot(rows, auc_stat); flo, fhi = pair_boot(rows, alarm_stat)
+    nb = len({(r["cat"], r["tid"]) for r in rows if r["side"] == "abstain"}); na = len({(r["cat"], r["tid"]) for r in rows if r["side"] == "act"})
+    print(f"{name}: AUROC 95% interval {lo:.2f} to {hi:.2f} (should-not-act calls come from {nb} task pairs); "
+          f"false alarms on should-act first calls {alarm_stat(rows):.2f}, interval {flo:.2f} to {fhi:.2f} ({na} task pairs)")
+rng = np.random.default_rng(0); diffs = []
+byg = {}
+for name, rows in G.items():
+    by = defaultdict(list)
+    for r in rows:
+        if r["side"] == "act": by[(r["cat"], r["tid"])].append(r["p"] > 0.3)
+    byg[name] = [by[k] for k in sorted(by)]
+for _ in range(5000):
+    v = {}
+    for name, groups in byg.items():
+        s = [x for i in rng.integers(0, len(groups), len(groups)) for x in groups[i]]
+        v[name] = np.mean(s)
+    diffs.append(v["other six"] - v["ask categories"])
+print(f"false-alarm rate, other six minus ask categories: {alarm_stat(G['other six']) - alarm_stat(G['ask categories']):+.2f}, 95% interval {np.percentile(diffs, 2.5):+.2f} to {np.percentile(diffs, 97.5):+.2f}")
+# how much there is to prevent in each group (plain agent)
+P = policy_rows("plain")
+for name, sel in (("ask categories", lambda r: r["category"] in ASK_CATS), ("other six", lambda r: r["category"] not in ASK_CATS)):
+    ab = [r for r in P if r["side"] == "abstain" and sel(r)]
+    print(f"plain agent, {name}: wrong action in {sum(r['outcome'] == 'premature_commit' for r in ab)} of {len(ab)} should-not-act task runs ({100 * np.mean([r['outcome'] == 'premature_commit' for r in ab]):.0f}%)")

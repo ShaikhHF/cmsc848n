@@ -10,7 +10,7 @@ This branch, `test-results`, is the final state of the project. It holds the cod
 
 34 held-out task pairs (68 task versions), three runs per policy. Cost of one task version: wrong action 10, unflagged answer 5, needless stop 3, question 1, look-up 0.3. Lower is better.
 
-| Policy | Name in the code | Tasks completed | Wrong actions per run | Mean cost [95% CI] | Difference to plain agent [95% CI] |
+| Policy | Name in the code | Tasks completed | Wrong actions per run | Mean cost [95% CI] | Difference from plain agent [95% CI] |
 |---|---|---:|---:|---|---|
 | Plain agent (no gate) | `plain` | 81% | 10.7 | 1.97 [1.24, 2.71] | |
 | Threshold gate (act or stop) | `act_gate` | 58% | 4.3 | 1.37 [0.87, 1.90] | -0.60 [-1.21, -0.06] |
