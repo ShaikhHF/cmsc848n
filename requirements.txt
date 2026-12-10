@@ -1,0 +1,8 @@
+# Python 3.11. Everything needed to run the gate, the tests and the analysis scripts:
+# the benchmark's own list, plus the version limits the benchmark needs (newer mcp and anthropic
+# releases break its tool bridge and its judge), plus the test runner.
+-r third_party/agentabstain/requirements.txt
+mcp<2
+anthropic<1
+pytest
+pytest-asyncio
